@@ -11,7 +11,29 @@ import { getAuthenticatedGeminiClient, resolveModel } from './geminiClient.js';
 const { Model } = pkg;
 
 const CAPACITY_LIMIT_REGEX =
-  /muitas solicitações|too many requests|tente de novo mais tarde|try again later|limite de uso/i;
+  /muitas solicitações|too many requests|tente de novo mais tarde|try again later|limite de uso|pico de demanda|não posso gerar mais vídeos|high demand/i;
+
+const VIDEO_DECLINED_REGEX =
+  /não consigo gerar (?:ou renderizar )?(?:arquivos de )?vídeo|can(?:'|no)t (?:generate|create|render) (?:video|videos)|atualizar sua assinatura|gemini\.google\/subscriptions/i;
+
+const VIDEO_DIRECTIVE_REGEX =
+  /(?:gere|crie|faca|faça|produza|monte|renderize|generate|create|make|render)\s+(?:um\s+)?(?:v[íi]deo|video|clipe|anima[çc][ãa]o)/i;
+
+function buildVideoPrompt(prompt, options = {}) {
+  if (!prompt || typeof prompt !== 'string') return '';
+
+  const trimmed = prompt.trim();
+  let effectivePrompt = VIDEO_DIRECTIVE_REGEX.test(trimmed)
+    ? trimmed
+    : `Crie um vídeo: ${trimmed}`;
+
+  const aspectRatio = options.aspectRatio || options.aspect_ratio;
+  if (aspectRatio && !effectivePrompt.includes(aspectRatio)) {
+    effectivePrompt += ` (proporção ${aspectRatio})`;
+  }
+
+  return effectivePrompt;
+}
 
 export async function prepareImageFile(imageInput) {
   if (!imageInput || typeof imageInput !== 'string') return null;
@@ -56,39 +78,39 @@ async function persistVideoAssets(videoObj, uniqueName) {
   let savedVideoPath = null;
   let savedThumbPath = null;
 
-  if (videoObj.url && videoObj.url.startsWith('http')) {
+  // 1. Tenta o método nativo do SDK (que já faz polling automático se o Google retornar HTTP 206 enquanto processa o vídeo)
+  try {
+    console.log('[VIDEO GENERATION] Baixando vídeo .mp4 via SDK...');
+    const saveResult = await videoObj.save({
+      savePath: config.STORAGE_DIR,
+      filename: uniqueName,
+      verbose: true
+    });
+    savedVideoPath = saveResult.video;
+    if (saveResult.video_thumbnail) {
+      savedThumbPath = saveResult.video_thumbnail;
+    }
+  } catch (saveErr) {
+    console.warn(`[VIDEO GENERATION] Download via SDK falhou (${saveErr.message}). Tentando fallback...`);
+  }
+
+  // 2. Fallback via downloader autenticado caso o save() direto falhe
+  if (!savedVideoPath && videoObj.url && videoObj.url.startsWith('http')) {
     try {
-      console.log('[VIDEO GENERATION] Baixando vídeo .mp4 via Puppeteer com cookies...');
       const dlResult = await downloadGoogleMedia(videoObj.url, destVideoPath);
       savedVideoPath = dlResult.path;
     } catch (pErr) {
-      console.warn(`[VIDEO GENERATION] Download via Puppeteer falhou (${pErr.message}). Tentando SDK...`);
+      console.error(`[VIDEO GENERATION] Falha no fallback de download: ${pErr.message}`);
     }
   }
 
-  if (videoObj.thumbnail && videoObj.thumbnail.startsWith('http')) {
+  if (!savedThumbPath && videoObj.thumbnail && videoObj.thumbnail.startsWith('http')) {
     const destThumbPath = path.join(config.STORAGE_DIR, `${uniqueName}_thumb.jpg`);
     try {
       await downloadGoogleMedia(videoObj.thumbnail, destThumbPath);
       savedThumbPath = destThumbPath;
     } catch {
-      // Thumbnail é opcional; segue sem interromper entrega do vídeo
-    }
-  }
-
-  if (!savedVideoPath) {
-    try {
-      const saveResult = await videoObj.save({
-        savePath: config.STORAGE_DIR,
-        filename: uniqueName,
-        verbose: true
-      });
-      savedVideoPath = saveResult.video;
-      if (saveResult.video_thumbnail) {
-        savedThumbPath = saveResult.video_thumbnail;
-      }
-    } catch (saveErr) {
-      console.error(`[VIDEO GENERATION] Falha em todos os métodos de download: ${saveErr.message}`);
+      // Thumbnail opcional
     }
   }
 
@@ -100,19 +122,27 @@ export async function generateVideo(prompt, options = {}) {
   const baseUrl = (options.baseUrl || config.BASE_URL).replace(/\/+$/, '');
   const client = await getAuthenticatedGeminiClient();
 
-  // extended_thinking precisa ser false, pois o modo de raciocínio estendido desabilita a geração Veo no Gemini Web
-  const modelToUse = resolveModel(options.model) || Model.ADVANCED_PRO;
+  const resolved = resolveModel(options.model);
+  // Prioriza os modelos ativos na conta (gemini-3-pro e variantes flash/neon com modelNumber=1)
+  // antes de tentar modelos de tier diferente, evitando respostas em modo texto puro ou erro de assinatura.
+  const modelsToTry = resolved
+    ? [
+        resolved,
+        Model.BASIC_PRO,
+        Model.BASIC_FLASH,
+        Model.ADVANCED_FLASH,
+        Model.PLUS_FLASH,
+        Model.ADVANCED_PRO
+      ]
+    : [
+        Model.BASIC_PRO,
+        Model.BASIC_FLASH,
+        Model.ADVANCED_FLASH,
+        Model.PLUS_FLASH,
+        Model.ADVANCED_PRO
+      ];
 
-  let chat;
-  try {
-    chat = client.newChat({ model: modelToUse });
-  } catch (mErr) {
-    console.warn(
-      `[VIDEO GENERATION] Modelo ${modelToUse?.model_name || 'ADVANCED_PRO'} indisponível, usando padrão: ${mErr.message}`
-    );
-    chat = client.newChat();
-  }
-
+  const effectivePrompt = buildVideoPrompt(prompt, options);
   let preparedImage = null;
 
   try {
@@ -122,43 +152,73 @@ export async function generateVideo(prompt, options = {}) {
     }
 
     const files = preparedImage ? [preparedImage.path] : options.files || null;
-    console.log(
-      `[VIDEO GENERATION] Gerando vídeo via Gemini Web SDK (modelo: ${modelToUse?.model_name || 'ADVANCED_PRO'})...`
-    );
+    let successfulVideo = null;
+    let lastTextFeedback = '';
 
-    let response;
-    try {
-      response = await chat.generateContent({ prompt, files, extended_thinking: false });
-    } catch (genErr) {
-      if (/not available for your account plan|FEATURE_NOT_AVAILABLE/i.test(genErr.message)) {
-        console.warn('[VIDEO GENERATION] Modelo recusado pelo plano, tentando chat padrão...');
-        const fallbackChat = client.newChat();
-        response = await fallbackChat.generateContent({ prompt, files, extended_thinking: false });
-      } else {
-        throw genErr;
+    for (const currentModel of modelsToTry) {
+      const modelName = currentModel?.model_name || 'unspecified';
+      try {
+        console.log(`[VIDEO GENERATION] Gerando vídeo via Gemini Web SDK (modelo: ${modelName})...`);
+        const chat = client.newChat({ model: currentModel });
+        const response = await chat.generateContent({
+          prompt: effectivePrompt,
+          files,
+          extended_thinking: false
+        });
+
+        if (response.videos && response.videos.length > 0) {
+          successfulVideo = response.videos[0];
+          console.log(`[VIDEO GENERATION] Vídeo gerado com sucesso no modelo ${modelName}!`);
+          break;
+        }
+
+        const text = response.text || '';
+        lastTextFeedback = text;
+
+        // Se o Google respondeu com limite de capacidade ou exigência de assinatura/login,
+        // tentar outros modelos na mesma sessão expirada não mudará o resultado.
+        if (
+          CAPACITY_LIMIT_REGEX.test(text) ||
+          /atualizar sua assinatura|gemini\.google\/subscriptions/i.test(text)
+        ) {
+          break;
+        }
+
+        console.warn(
+          `[VIDEO GENERATION AVISO] Modelo ${modelName} não retornou vídeo (${text.slice(0, 100)}...). Tentando próximo modelo...`
+        );
+      } catch (err) {
+        console.warn(`[VIDEO GENERATION AVISO] Modelo ${modelName} falhou (${err.message}). Tentando próximo...`);
       }
     }
 
-    if (!response.videos || response.videos.length === 0) {
-      const textFeedback = response.text || '';
-      const isCapacityLimit = CAPACITY_LIMIT_REGEX.test(textFeedback);
-      const feedback = textFeedback ? ` Resposta do modelo: "${textFeedback.slice(0, 200)}..."` : '';
+    if (!successfulVideo) {
+      const isCapacityLimit = CAPACITY_LIMIT_REGEX.test(lastTextFeedback);
+      const isVideoDeclined = !isCapacityLimit && VIDEO_DECLINED_REGEX.test(lastTextFeedback);
+      const feedback = lastTextFeedback ? ` Resposta do modelo: "${lastTextFeedback.slice(0, 200)}..."` : '';
+
+      let message;
+      if (isCapacityLimit) {
+        message =
+          'Servidores de vídeo do Google temporariamente sobrecarregados ou cota de vídeos da conta esgotada. Aguarde e tente novamente mais tarde.';
+      } else if (isVideoDeclined) {
+        message = `O Gemini não gerou vídeo para esta conta agora (cota diária esgotada, plano sem Veo ou recurso indisponível).${feedback}`;
+      } else {
+        message = `Nenhum vídeo foi retornado. Verifique o prompt e se sua conta possui geração de vídeos ativa.${feedback}`;
+      }
 
       throw new AppError(
-        isCapacityLimit
-          ? 'Servidores de vídeo do Google temporariamente sobrecarregados. Aguarde e tente novamente.'
-          : `Nenhum vídeo foi retornado. Verifique o prompt e se sua conta possui Gemini Advanced ativo.${feedback}`,
+        message,
         isCapacityLimit ? 429 : 422,
         isCapacityLimit ? 'GOOGLE_VIDEO_CAPACITY_LIMIT' : 'NO_VIDEO_GENERATED'
       );
     }
 
-    const videoObj = response.videos[0];
     const uniqueName = `video_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    const { savedVideoPath, savedThumbPath } = await persistVideoAssets(videoObj, uniqueName);
+    const { savedVideoPath, savedThumbPath } = await persistVideoAssets(successfulVideo, uniqueName);
 
     const savedFileName = savedVideoPath ? path.basename(savedVideoPath) : null;
-    const finalVideoUrl = savedFileName ? `${baseUrl}/media/${savedFileName}` : videoObj.url;
+    const finalVideoUrl = savedFileName ? `${baseUrl}/media/${savedFileName}` : successfulVideo.url;
 
     return {
       videoUrl: finalVideoUrl,
@@ -166,7 +226,7 @@ export async function generateVideo(prompt, options = {}) {
       caminhoLocal: savedVideoPath,
       thumbnailUrl: savedThumbPath
         ? `${baseUrl}/media/${path.basename(savedThumbPath)}`
-        : videoObj.thumbnail || null
+        : successfulVideo.thumbnail || null
     };
   } finally {
     if (preparedImage?.isTemp && fs.existsSync(preparedImage.path)) {

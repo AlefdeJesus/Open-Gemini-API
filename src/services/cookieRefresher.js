@@ -92,7 +92,9 @@ async function waitForAuthenticatedSession(page, { headless, timeout, maxWaitLog
   while (Date.now() - startTime < maxWait) {
     const currentUrl = page.url();
 
-    if (currentUrl.includes('CookieMismatch')) {
+    // Só limpa os cookies do perfil para recuperar de CookieMismatch durante login interativo (!headless).
+    // Em modo headless, limpar os cookies apagaria a sessão persistente sem usuário presente para relogar.
+    if (!headless && currentUrl.includes('CookieMismatch')) {
       console.warn('[COOKIE REFRESHER] Detectado CookieMismatch. Limpando cookies da aba e recarregando login...');
       try {
         const cdpClient = await page.target().createCDPSession();
@@ -154,15 +156,23 @@ async function extractSessionTokensFromPage(page) {
   }).catch(() => ({}));
 }
 
-export async function refreshGeminiCookies(options = {}) {
-  if (isRefreshing) {
+let inFlightRefresh = null;
+
+// Chamadas concorrentes compartilham a mesma execução (e o mesmo resultado, inclusive falhas),
+// pois o perfil do Chrome não pode ser aberto por dois processos ao mesmo tempo.
+export function refreshGeminiCookies(options = {}) {
+  if (inFlightRefresh) {
     console.warn('[COOKIE REFRESHER] Renovação de cookies já em execução. Aguardando conclusão...');
-    while (isRefreshing) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-    return { sucesso: true, mensagem: 'Renovação concluída pelo processo concorrente.' };
+    return inFlightRefresh;
   }
 
+  inFlightRefresh = runCookieRefresh(options).finally(() => {
+    inFlightRefresh = null;
+  });
+  return inFlightRefresh;
+}
+
+async function runCookieRefresh(options = {}) {
   isRefreshing = true;
 
   try {
@@ -213,12 +223,19 @@ export async function refreshGeminiCookies(options = {}) {
         });
       });
 
-      // Injeta cookies semente apenas em '.google.com' e somente em modo headless.
-      // Injetar simultaneamente em '.gemini.google.com' causa duplicação e o erro 'CookieMismatch' do Google.
+      // Só injeta cookies semente do .env se o perfil do Chrome ainda não possuir __Secure-1PSID salvo.
+      // Sobrescrever um perfil já logado com cookies antigos do .env invalida a sessão ativa no Google.
       if (headless) {
-        const seedCookies = buildPuppeteerCookies(['.google.com'], { syncFromDisk: true });
-        if (seedCookies.length > 0) {
-          await page.setCookie(...seedCookies).catch(() => {});
+        const existingCookies = await page
+          .cookies('https://gemini.google.com', 'https://google.com')
+          .catch(() => []);
+        const hasProfilePsid = existingCookies.some((c) => c.name === '__Secure-1PSID' && c.value);
+
+        if (!hasProfilePsid) {
+          const seedCookies = buildPuppeteerCookies(['.google.com'], { syncFromDisk: true });
+          if (seedCookies.length > 0) {
+            await page.setCookie(...seedCookies).catch(() => {});
+          }
         }
       }
 

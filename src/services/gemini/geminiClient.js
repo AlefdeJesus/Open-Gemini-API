@@ -130,21 +130,31 @@ export async function getAuthenticatedGeminiClient() {
         console.log('[GEMINI AUTH] Sessão autenticada com sucesso via navegador.');
         return refreshedClient;
       }
+    } else {
+      console.warn(
+        '[GEMINI AUTH] O Chrome reportou sessão deslogada. Tentando inicializar token via cookies do .env...'
+      );
     }
   } catch (refreshErr) {
     console.warn(`[GEMINI AUTH] Auto-renovação via Chrome falhou: ${refreshErr.message}`);
   }
 
-  if (!client.accessToken) {
-    client._ready = false;
-    client._initPromise = null;
-    try {
-      await client.init();
-      if (client.accessToken) {
-        lastTokenTimestamp = Date.now();
-      }
-    } catch (initErr) {
-      console.warn(`[GEMINI AUTH] Falha no client.init(): ${initErr.message}`);
+  // Se a renovação via Chrome não ocorreu, força client.init() via HTTP em vez de reutilizar
+  // um GEMINI_ACCESS_TOKEN antigo que tenha ficado gravado no .env de execuções anteriores.
+  const staleTokenFallback = client.accessToken;
+  client.accessToken = null;
+  client._ready = false;
+  client._initPromise = null;
+  try {
+    await client.init();
+    if (client.accessToken) {
+      lastTokenTimestamp = Date.now();
+    }
+  } catch (initErr) {
+    console.warn(`[GEMINI AUTH] Falha no client.init(): ${initErr.message}`);
+    if (staleTokenFallback) {
+      client.accessToken = staleTokenFallback;
+      client._ready = true;
     }
   }
 

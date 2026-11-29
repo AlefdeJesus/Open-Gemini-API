@@ -62,7 +62,8 @@ export async function postGenerateVideo(req, res) {
     const result = await geminiService.generateVideo(promptText, {
       baseUrl,
       image: req.body?.image || req.body?.imageUrl,
-      model: req.body?.model
+      model: req.body?.model,
+      aspectRatio: req.body?.aspectRatio
     });
 
     return res.status(200).json({

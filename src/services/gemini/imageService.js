@@ -14,25 +14,21 @@ const { Model } = pkg;
 const DEFAULT_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36';
 
+// Resposta que o Gemini Web devolve quando trata a requisição como deslogada ou sem a ferramenta de imagem.
+// Repetir com outro modelo ou prompt não resolve: depende da sessão/conta.
+const LOGIN_OR_REGION_REFUSAL_REGEX =
+  /(?:você está conectado|you(?:'re| are) signed in|não esteja disponível na sua região|not available in your (?:region|country))/i;
+
+const IMAGE_DIRECTIVE_REGEX =
+  /(?:gere|crie|desenhe|produza|generate|create|draw|make)\s+(?:uma\s+)?(?:imagem|foto|ilustra[çc][ãa]o|image|picture|photo)/i;
+
 function buildImagePrompt(prompt, options = {}) {
   if (!prompt || typeof prompt !== 'string') return '';
 
-  let cleaned = prompt.trim();
-
-  // Remove comandos redundantes caso o cliente já tenha enviado verbos imperativos
-  cleaned = cleaned
-    .replace(
-      /^(?:por favor,? )?(?:gere|crie|desenhe|produza|faca|faça|monte|generate|create|draw|make|renderize|render)\s+(?:para mim\s+)?(?:uma?\s+)?(?:imagem|foto|ilustra[çc][ãa]o|desenho|pintura|image|photo|picture)?(?:\s+(?:de|da|do|dos|das|of|showing|com)\b)?/i,
-      ''
-    )
-    .trim();
-
-  if (!cleaned) {
-    cleaned = prompt.trim();
-  }
-
-  // Monta a diretiva imperativa que aciona o Imagen 3 no Gemini Web sem depender do usuário digitar verbos
-  let effectivePrompt = `Generate a detailed, high-quality photorealistic image of: ${cleaned}`;
+  const trimmed = prompt.trim();
+  let effectivePrompt = IMAGE_DIRECTIVE_REGEX.test(trimmed)
+    ? trimmed
+    : `Generate a photorealistic image: ${trimmed}`;
 
   const aspectRatio = options.aspectRatio || options.aspect_ratio;
   if (aspectRatio && !effectivePrompt.includes(aspectRatio)) {
@@ -190,10 +186,19 @@ export async function generateImage(prompt, options = {}) {
       const text = response.text || '';
       lastTextFeedback = text;
 
-      // Se o modelo responder que não pode criar ou tentar apenas procurar imagens, faz auto-recuperação direta
-      const isRefusal = /(?:não consigo criar|posso procurar imagens|não é possível criar|não esteja disponível na sua região|can't create|cannot generate|unable to generate)/i.test(text);
+      if (LOGIN_OR_REGION_REFUSAL_REGEX.test(text)) {
+        throw new AppError(
+          'O Gemini respondeu como se a sessão não estivesse logada ou sem geração de imagem disponível para esta conta/região. ' +
+            'Renove a sessão (npm run login ou atualize os cookies no .env) e confirme que a conta gera imagens em gemini.google.com. ' +
+            `Resposta do modelo: "${text.slice(0, 200)}..."`,
+          422,
+          'NO_IMAGE_GENERATED'
+        );
+      }
+
+      const isRefusal = /(?:não consigo criar|posso procurar imagens|não é possível criar|can't create|cannot generate|unable to generate)/i.test(text);
       if (isRefusal) {
-        console.warn(`[IMAGE GENERATION AVISO] Modelo ${modelName} respondeu com recusa regional/procura. Tentando reforço diretivo...`);
+        console.warn(`[IMAGE GENERATION AVISO] Modelo ${modelName} recusou a criação. Tentando reforço diretivo...`);
         try {
           const retryChat = client.newChat({ model: currentModel });
           const retryPrompt = `Create an image: ${prompt}. Photorealistic, highly detailed, cinematic lighting.`;
@@ -210,6 +215,7 @@ export async function generateImage(prompt, options = {}) {
         }
       }
     } catch (err) {
+      if (err instanceof AppError) throw err;
       console.warn(`[IMAGE GENERATION AVISO] Modelo ${modelName} falhou: ${err.message}`);
     }
   }
