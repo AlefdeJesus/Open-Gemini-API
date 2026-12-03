@@ -31,7 +31,7 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Montado em /api2/media e /media para compatibilidade com Nginx com ou sem remoção do prefixo no proxy_pass
+// Serve os arquivos de mídia gerados (.mp4, .jpg, .png, .mp3) estaticamente em /media
 const mediaStaticMiddleware = express.static(config.STORAGE_DIR, {
   dotfiles: 'ignore',
   etag: true,
@@ -42,14 +42,9 @@ const mediaStaticMiddleware = express.static(config.STORAGE_DIR, {
   }
 });
 
-app.use('/api2/media', mediaStaticMiddleware);
 app.use('/media', mediaStaticMiddleware);
 
-// Montado uma única vez na raiz para cobrir /api2/* e /* sem contabilizar requisições em dobro
 app.use('/', apiLimiter);
-
-// Montado em /api2 e / para atender tanto proxy_pass mantendo prefixo quanto fazendo strip da barra final
-app.use('/api2', apiRouter);
 app.use('/', apiRouter);
 
 app.get('/', (_req, res) => {

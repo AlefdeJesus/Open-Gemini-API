@@ -4,6 +4,7 @@ import { AppError } from '../../errors/AppError.js';
 import { refreshGeminiCookies } from '../cookieRefresher.js';
 import { isModelRefusalResponse } from '../tts/ttsTextProcessor.js';
 import {
+  discoverAccountModels,
   getAuthenticatedGeminiClient,
   getGeminiClient,
   resolveModel
@@ -39,14 +40,15 @@ async function retryWithDocumentaryFraming(client, model, cleanPrompt) {
 
 export async function generateText(prompt, options = {}) {
   const cleanPrompt = sanitizePromptForModeration(prompt);
-  const resolved = resolveModel(options.model);
-
-  // Model.UNSPECIFIED falha com erro 1097 (FEATURE_NOT_AVAILABLE) em diversas contas e permanece como último fallback
-  const modelsToTry = resolved
-    ? [resolved, Model.BASIC_PRO, Model.BASIC_FLASH, Model.UNSPECIFIED]
-    : [Model.BASIC_PRO, Model.BASIC_FLASH, Model.ADVANCED_PRO, Model.UNSPECIFIED];
-
   let client = await getAuthenticatedGeminiClient();
+  const discoveredModels = await discoverAccountModels(client);
+  const resolved = resolveModel(options.model, discoveredModels);
+
+  // Prioriza modelos ativos descobertos na conta (ex: Neon) e mantém Model.UNSPECIFIED por último
+  const modelsToTry = resolved
+    ? [resolved, ...discoveredModels, Model.BASIC_PRO, Model.BASIC_FLASH, Model.UNSPECIFIED]
+    : [...discoveredModels, Model.BASIC_PRO, Model.BASIC_FLASH, Model.PLUS_PRO, Model.UNSPECIFIED];
+
   let cookiesRefreshed = false;
 
   for (const currentModel of modelsToTry) {

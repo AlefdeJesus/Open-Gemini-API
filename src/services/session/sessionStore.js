@@ -14,7 +14,8 @@ const SESSION_ENV_KEYS = [
   'GEMINI_SSID',
   'GEMINI_ACCESS_TOKEN',
   'GEMINI_BUILD_LABEL',
-  'GEMINI_SESSION_ID'
+  'GEMINI_SESSION_ID',
+  'GEMINI_EXTRA_COOKIES'
 ];
 
 const COOKIE_TO_ENV_ENTRIES = [
@@ -29,7 +30,8 @@ const COOKIE_TO_ENV_ENTRIES = [
 const TOKEN_TO_ENV_ENTRIES = [
   ['__SNlM0e', 'GEMINI_ACCESS_TOKEN'],
   ['__cfb2h', 'GEMINI_BUILD_LABEL'],
-  ['__FdrFJe', 'GEMINI_SESSION_ID']
+  ['__FdrFJe', 'GEMINI_SESSION_ID'],
+  ['__EXTRA_COOKIES_B64', 'GEMINI_EXTRA_COOKIES']
 ];
 
 let runtimeCredentials = {
@@ -41,7 +43,8 @@ let runtimeCredentials = {
   GEMINI_SSID: config.GEMINI_SSID,
   GEMINI_ACCESS_TOKEN: config.GEMINI_ACCESS_TOKEN,
   GEMINI_BUILD_LABEL: config.GEMINI_BUILD_LABEL,
-  GEMINI_SESSION_ID: config.GEMINI_SESSION_ID
+  GEMINI_SESSION_ID: config.GEMINI_SESSION_ID,
+  GEMINI_EXTRA_COOKIES: config.GEMINI_EXTRA_COOKIES
 };
 
 const listeners = new Set();
@@ -163,7 +166,7 @@ export function persistCookiesToEnvFile(
       'PORT=3333',
       'NODE_ENV=development',
       'API_SECRET_KEY=sua_chave_secreta_aqui',
-      'BASE_URL=http://localhost:3333/api2',
+      'BASE_URL=http://localhost:3333',
       'STORAGE_DIR=./storage/media',
       'GEMINI_TIMEOUT_MS=300000',
       'MEDIA_MAX_AGE_HOURS=4',
@@ -174,8 +177,25 @@ export function persistCookiesToEnvFile(
   const allMappings = [...COOKIE_TO_ENV_ENTRIES, ...TOKEN_TO_ENV_ENTRIES];
   const updatedEnvValues = {};
 
+  // Preserva todos os cookies auxiliares de sessão Google (OSID, SAPISID, __Secure-1PAPISID, __Secure-3PSID, SIDCC, etc.)
+  const extraCookieJar = {};
+  for (const [k, v] of Object.entries(rawCookieMap || {})) {
+    if (!k.startsWith('__SNlM0e') && !k.startsWith('__cfb2h') && !k.startsWith('__FdrFJe') && !k.startsWith('__EXTRA_') && typeof v === 'string' && v) {
+      extraCookieJar[k] = v;
+    }
+  }
+  const serializedJar =
+    Object.keys(extraCookieJar).length > 0
+      ? Buffer.from(JSON.stringify(extraCookieJar), 'utf8').toString('base64')
+      : '';
+
+  const fullRawMap = {
+    ...rawCookieMap,
+    ...(serializedJar ? { __EXTRA_COOKIES_B64: serializedJar } : {})
+  };
+
   for (const [rawKey, envKey] of allMappings) {
-    const value = rawCookieMap[rawKey];
+    const value = fullRawMap[rawKey];
     if (value) {
       updatedEnvValues[envKey] = value;
       const lineRegex = new RegExp(`^${envKey}=.*$`, 'm');

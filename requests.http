@@ -5,8 +5,8 @@
 ### acima de cada bloco para testar a requisição.
 ### ==============================================================================
 
-@baseUrl = http://localhost:3333/api2
-# @baseUrl = https://api.example.com/api2
+@baseUrl = http://localhost:3333
+# @baseUrl = https://api.example.com
 @apiKey = sua_chave_secreta_aqui
 
 ### 1. Health Check (Público)

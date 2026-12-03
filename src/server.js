@@ -22,7 +22,7 @@ const server = app.listen(config.PORT, () => {
   console.log('======================================================');
   console.log(`• Ambiente:       ${config.NODE_ENV}`);
   console.log(`• Porta Local:    ${config.PORT}`);
-  console.log(`• URL Local:      http://localhost:${config.PORT}/api2`);
+  console.log(`• URL Local:      http://localhost:${config.PORT}`);
   console.log(`• URL Base Púb:   ${config.BASE_URL}`);
   console.log(`• Mídias:         ${config.STORAGE_DIR}`);
   console.log('------------------------------------------------------');

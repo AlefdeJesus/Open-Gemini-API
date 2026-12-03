@@ -7,7 +7,11 @@ import { AppError } from '../../errors/AppError.js';
 import { ensureStorageDirectory } from '../cleanupService.js';
 import { downloadGoogleMedia } from '../puppeteerDownloader.js';
 import { buildGoogleCookieHeader } from '../session/sessionStore.js';
-import { getAuthenticatedGeminiClient, resolveModel } from './geminiClient.js';
+import {
+  discoverAccountModels,
+  getAuthenticatedGeminiClient,
+  resolveModel
+} from './geminiClient.js';
 
 const { Model } = pkg;
 
@@ -161,11 +165,12 @@ export async function generateImage(prompt, options = {}) {
   const baseUrl = (options.baseUrl || config.BASE_URL).replace(/\/+$/, '');
   const client = await getAuthenticatedGeminiClient();
 
-  const resolved = resolveModel(options.model);
-  // Modelos com capacidade de geração de imagem (Imagen 3) ativada no Gemini Web
+  const discoveredModels = await discoverAccountModels(client);
+  const resolved = resolveModel(options.model, discoveredModels);
+  // Prioriza modelos descobertos na conta (ex: Neon) seguidos dos modelos com Imagen ativo
   const modelsToTry = resolved
-    ? [resolved, Model.BASIC_PRO, Model.ADVANCED_PRO, Model.BASIC_FLASH]
-    : [Model.BASIC_PRO, Model.ADVANCED_PRO, Model.BASIC_FLASH];
+    ? [resolved, ...discoveredModels, Model.BASIC_PRO, Model.PLUS_PRO, Model.BASIC_FLASH]
+    : [...discoveredModels, Model.BASIC_PRO, Model.PLUS_PRO, Model.ADVANCED_PRO, Model.BASIC_FLASH];
 
   const effectivePrompt = buildImagePrompt(prompt, options);
   let lastTextFeedback = '';

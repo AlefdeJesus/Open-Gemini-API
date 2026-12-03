@@ -13,6 +13,7 @@ storage/media/*
 *.env
 storage/chrome-profile/
 storage/chrome-profile/*
+storage/last-stream-request.json
 
 # Cobertura de Testes, Logs e Arquivos Temporários
 coverage/

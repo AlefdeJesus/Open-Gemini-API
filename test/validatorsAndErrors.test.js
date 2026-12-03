@@ -42,7 +42,7 @@ describe('Validators, Request URL, High-Res URLs e Error Mapping', () => {
       }
     };
 
-    assert.equal(getRequestBaseUrl(fakeProxyReq), 'https://api.example.com/api2');
+    assert.equal(getRequestBaseUrl(fakeProxyReq), 'https://api.example.com');
   });
 
   it('formatGeminiError deve preservar status e codigo de AppError', () => {

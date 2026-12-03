@@ -46,7 +46,7 @@ open-gemini-api/
 │   │   ├── auth.js                    # Autenticação segura por API Key (SHA-256 + timingSafeEqual)
 │   │   └── limiter.js                 # Rate limiting por IP
 │   ├── routes/
-│   │   ├── index.js                   # Agregador das rotas montado em /api2 e /
+│   │   ├── index.js                   # Agregador central das rotas da API
 │   │   ├── publicRoutes.js            # Rotas públicas (/health, /voices)
 │   │   ├── sessionRoutes.js           # Rotas de sessão e cookies
 │   │   └── geminiRoutes.js            # Rotas autenticadas de geração
@@ -158,24 +158,24 @@ A validação em `src/middlewares/auth.js` compara digests SHA-256 de 32 bytes c
 
 ## 📡 Resumo dos Endpoints
 
-Todas as rotas respondem tanto sob o prefixo `/api2` quanto na raiz `/` (para compatibilidade com diferentes configurações de `proxy_pass` no Nginx). Para exemplos completos em **cURL, PowerShell, JavaScript, Python e n8n**, consulte [REQUISICOES.md](./REQUISICOES.md) e [requests.http](./requests.http).
+Todas as rotas respondem diretamente na raiz (ex.: `http://localhost:3333/generate-video`). Para exemplos completos em **cURL, PowerShell, JavaScript, Python e n8n**, consulte [REQUISICOES.md](./REQUISICOES.md) e [requests.http](./requests.http).
 
 | Método | Rota | Autenticação | Descrição |
 |---|---|---|---|
-| `GET` | `/api2/health` | Pública | Status do servidor, versão e uptime |
-| `GET` | `/api2/voices` | Pública | Catálogo de vozes e aliases do Microsoft Edge TTS |
-| `POST` | `/api2/generate-text` | API Key | Geração textual (`prompt`, `systemMessage`, `model`) |
-| `POST` | `/api2/generate-image` | API Key | Geração de imagens (suporta `?stream=true` para binário direto) |
-| `POST` | `/api2/generate-video` | API Key | Geração de vídeo `.mp4` com download para `storage/media` |
-| `POST` | `/api2/generate-audio` | API Key | TTS direto (`text`) ou criação com Gemini + narração (`prompt`), suportando `?stream=true` |
-| `POST` | `/api2/research` | API Key | Relatório consolidado via Gemini Deep Research (`query`) |
-| `POST` | `/api2/refresh-cookies` | API Key | Dispara renovação headless imediata dos cookies |
-| `GET` | `/api2/media/:arquivo` | Pública | Entrega estática dos arquivos gerados (retenção padrão: 4h via `MEDIA_MAX_AGE_HOURS`) |
+| `GET` | `/health` | Pública | Status do servidor, versão e uptime |
+| `GET` | `/voices` | Pública | Catálogo de vozes e aliases do Microsoft Edge TTS |
+| `POST` | `/generate-text` | API Key | Geração textual (`prompt`, `systemMessage`, `model`) |
+| `POST` | `/generate-image` | API Key | Geração de imagens (suporta `?stream=true` para binário direto) |
+| `POST` | `/generate-video` | API Key | Geração de vídeo `.mp4` com download para `storage/media` |
+| `POST` | `/generate-audio` | API Key | TTS direto (`text`) ou criação com Gemini + narração (`prompt`), suportando `?stream=true` |
+| `POST` | `/research` | API Key | Relatório consolidado via Gemini Deep Research (`query`) |
+| `POST` | `/refresh-cookies` | API Key | Dispara renovação headless imediata dos cookies |
+| `GET` | `/media/:arquivo` | Pública | Entrega estática dos arquivos gerados (retenção padrão: 4h via `MEDIA_MAX_AGE_HOURS`) |
 
-### Exemplo Rápido (`POST /api2/generate-text`)
+### Exemplo Rápido (`POST /generate-text`)
 
 ```bash
-curl -X POST http://localhost:3333/api2/generate-text \
+curl -X POST http://localhost:3333/generate-text \
   -H "Content-Type: application/json" \
   -H "x-api-key: sua_chave_secreta_aqui" \
   -d '{
@@ -183,12 +183,12 @@ curl -X POST http://localhost:3333/api2/generate-text \
   }'
 ```
 
-### Exemplo Rápido de Narração Direta (`POST /api2/generate-audio`)
+### Exemplo Rápido de Narração Direta (`POST /generate-audio`)
 
 O processador de texto (`src/services/tts/ttsTextProcessor.js`) limpa artefatos de Markdown, converte valores monetários/unidades para leitura fonética natural e ajusta cadência de parágrafos e pausas (`pausePonto`, `modo: "suspense" | "sono" | "dinamico"`), mantendo compatibilidade estável com o WebSocket do Edge TTS:
 
 ```bash
-curl -X POST http://localhost:3333/api2/generate-audio \
+curl -X POST http://localhost:3333/generate-audio \
   -H "Content-Type: application/json" \
   -H "x-api-key: sua_chave_secreta_aqui" \
   -d '{
@@ -251,7 +251,7 @@ pm2 startup
 pm2 save
 ```
 
-### 3. Proxy Reverso Nginx (Timeout Estendido para Vídeos e Research)
+### 4. Proxy Reverso Nginx (Timeout Estendido para Vídeos e Research)
 
 ```nginx
 server {
@@ -263,8 +263,8 @@ server {
     proxy_buffers 4 256k;
     proxy_busy_buffers_size 256k;
 
-    location /api2 {
-        proxy_pass http://127.0.0.1:3333/api2;
+    location / {
+        proxy_pass http://127.0.0.1:3333;
         proxy_http_version 1.1;
 
         proxy_set_header Upgrade $http_upgrade;

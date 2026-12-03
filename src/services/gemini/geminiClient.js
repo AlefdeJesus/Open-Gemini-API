@@ -8,6 +8,12 @@ import {
   updateSessionCredentials
 } from '../session/sessionStore.js';
 import { refreshGeminiCookies } from '../cookieRefresher.js';
+import {
+  buildCustomModelFromHeader,
+  discoverAccountModels,
+  listBuiltInSdkModels,
+  prioritizeDiscoveredModels
+} from './modelDiscovery.js';
 
 const { Gemini, Model } = pkg;
 
@@ -24,17 +30,63 @@ onSessionUpdated((_allCredentials, updatedFields) => {
   console.log('[GEMINI CLIENT] Credenciais de sessão em memória atualizadas.');
 });
 
+export { discoverAccountModels, listBuiltInSdkModels, prioritizeDiscoveredModels };
+
 export function updateRuntimeCookies(newCookies) {
   updateSessionCredentials(newCookies);
 }
 
-export function resolveModel(modelInput) {
+export function resolveModel(modelInput, discoveredModels = []) {
   if (!modelInput) return null;
   if (typeof modelInput === 'object') return modelInput;
 
-  const normalized = String(modelInput).toLowerCase().trim();
+  const trimmed = String(modelInput).trim();
+  if (trimmed.startsWith('[')) {
+    const custom = buildCustomModelFromHeader(trimmed);
+    if (custom) return custom;
+  }
+
+  const normalized = trimmed.toLowerCase();
+
+  // 1. Verifica primeiro entre os modelos descobertos dinamicamente na conta (ex: "neon")
+  if (Array.isArray(discoveredModels) && discoveredModels.length > 0) {
+    const matchedDynamic = discoveredModels.find(
+      (m) =>
+        m.model_id?.toLowerCase() === normalized ||
+        m.model_name?.toLowerCase() === normalized ||
+        m.display_name?.toLowerCase() === normalized ||
+        m.display_name?.toLowerCase().includes(normalized)
+    );
+    if (matchedDynamic) {
+      return matchedDynamic;
+    }
+  }
+
+  // 2. Mapeamentos exatos das constantes do SDK
+  if (normalized === 'unspecified' || normalized === 'default' || normalized === 'auto') {
+    return Model.UNSPECIFIED;
+  }
+  if (normalized === 'basic_pro' || normalized === 'gemini-3-pro' || normalized === 'basic') {
+    return Model.BASIC_PRO;
+  }
+  if (normalized === 'basic_flash' || normalized === 'gemini-3-flash' || normalized === 'flash') {
+    return Model.BASIC_FLASH;
+  }
+  if (normalized === 'basic_thinking' || normalized === 'gemini-3-thinking' || normalized === 'thinking') {
+    return Model.BASIC_THINKING;
+  }
+  if (normalized === 'plus_pro' || normalized === 'gemini-3-pro-plus' || normalized === 'plus') {
+    return Model.PLUS_PRO;
+  }
+  if (normalized === 'plus_flash' || normalized === 'gemini-3-flash-plus') {
+    return Model.PLUS_FLASH;
+  }
+  if (normalized === 'advanced_flash' || normalized === 'gemini-3-flash-advanced') {
+    return Model.ADVANCED_FLASH;
+  }
   if (
     normalized === 'advanced_pro' ||
+    normalized === 'gemini-3-pro-advanced' ||
     normalized.includes('3.8') ||
     normalized.includes('advanced') ||
     normalized === 'pro' ||
@@ -42,23 +94,11 @@ export function resolveModel(modelInput) {
   ) {
     return Model.ADVANCED_PRO;
   }
-  if (normalized === 'advanced_flash') {
-    return Model.ADVANCED_FLASH;
-  }
-  if (normalized === 'basic_flash' || normalized === 'gemini-3-flash' || normalized === 'flash') {
-    return Model.BASIC_FLASH;
-  }
-  if (normalized === 'basic_pro' || normalized === 'gemini-3-pro' || normalized === 'basic') {
-    return Model.BASIC_PRO;
-  }
-  if (normalized === 'unspecified' || normalized === 'default') {
-    return Model.UNSPECIFIED;
-  }
 
   try {
-    return Model.fromName(modelInput);
+    return Model.fromName(trimmed);
   } catch {
-    return Model.BASIC_FLASH || Model.ADVANCED_PRO;
+    return Model.BASIC_PRO || Model.BASIC_FLASH;
   }
 }
 
@@ -95,6 +135,23 @@ export function getGeminiClient() {
     if (sid) clientInstance.cookies['SID'] = sid;
     if (hsid) clientInstance.cookies['HSID'] = hsid;
     if (ssid) clientInstance.cookies['SSID'] = ssid;
+
+    // Injeta o jar completo de cookies da sessão (OSID, SAPISID, __Secure-1PAPISID, __Secure-3PSID, SIDCC, NID)
+    // exigidos pelo Google para delegar chamadas internas a ferramentas como o Veo.
+    if (credentials.GEMINI_EXTRA_COOKIES) {
+      try {
+        const decodedJar = JSON.parse(
+          Buffer.from(credentials.GEMINI_EXTRA_COOKIES, 'base64').toString('utf8')
+        );
+        if (decodedJar && typeof decodedJar === 'object') {
+          Object.assign(clientInstance.cookies, decodedJar);
+        }
+      } catch {
+        // Ignora caso GEMINI_EXTRA_COOKIES esteja inválido
+      }
+    }
+
+    clientInstance.language = config.GEMINI_LANGUAGE || 'pt-BR';
 
     const accessToken = credentials.GEMINI_ACCESS_TOKEN;
     const buildLabel = credentials.GEMINI_BUILD_LABEL;

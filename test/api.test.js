@@ -32,8 +32,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.ok(body.healthCheck);
   });
 
-  it('GET /api2/health deve retornar status 200 e contabilizar 1 requisição no RateLimit', async () => {
-    const res1 = await fetch(`${baseUrl}/api2/health`);
+  it('GET /health deve retornar status 200 e contabilizar 1 requisição no RateLimit', async () => {
+    const res1 = await fetch(`${baseUrl}/health`);
     const body1 = await res1.json();
     const rem1 = Number(res1.headers.get('ratelimit-remaining'));
 
@@ -41,7 +41,7 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body1.sucesso, true);
     assert.equal(body1.status, 'online');
 
-    const res2 = await fetch(`${baseUrl}/api2/health`);
+    const res2 = await fetch(`${baseUrl}/health`);
     const rem2 = Number(res2.headers.get('ratelimit-remaining'));
 
     if (!Number.isNaN(rem1) && !Number.isNaN(rem2)) {
@@ -49,8 +49,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     }
   });
 
-  it('GET /api2/voices deve retornar o catálogo de vozes do Edge TTS', async () => {
-    const res = await fetch(`${baseUrl}/api2/voices`);
+  it('GET /voices deve retornar o catálogo de vozes do Edge TTS', async () => {
+    const res = await fetch(`${baseUrl}/voices`);
     const body = await res.json();
 
     assert.equal(res.status, 200);
@@ -60,8 +60,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.ok(body.vozesRecomendadasDark.length > 0);
   });
 
-  it('POST /api2/generate-text sem cabeçalho de autenticação deve retornar 401 MISSING_API_KEY', async () => {
-    const res = await fetch(`${baseUrl}/api2/generate-text`, {
+  it('POST /generate-text sem cabeçalho de autenticação deve retornar 401 MISSING_API_KEY', async () => {
+    const res = await fetch(`${baseUrl}/generate-text`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt: 'Teste' })
@@ -73,8 +73,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'MISSING_API_KEY');
   });
 
-  it('POST /api2/generate-text com chave inválida deve retornar 401 INVALID_API_KEY', async () => {
-    const res = await fetch(`${baseUrl}/api2/generate-text`, {
+  it('POST /generate-text com chave inválida deve retornar 401 INVALID_API_KEY', async () => {
+    const res = await fetch(`${baseUrl}/generate-text`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -89,8 +89,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'INVALID_API_KEY');
   });
 
-  it('POST /api2/generate-text com prompt vazio deve retornar 400 INVALID_PARAM_PROMPT', async () => {
-    const res = await fetch(`${baseUrl}/api2/generate-text`, {
+  it('POST /generate-text com prompt vazio deve retornar 400 INVALID_PARAM_PROMPT', async () => {
+    const res = await fetch(`${baseUrl}/generate-text`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -104,8 +104,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'INVALID_PARAM_PROMPT');
   });
 
-  it('POST /api2/generate-video com Authorization Bearer válido e sem prompt deve retornar 400 INVALID_PARAM_PROMPT', async () => {
-    const res = await fetch(`${baseUrl}/api2/generate-video`, {
+  it('POST /generate-video com Authorization Bearer válido e sem prompt deve retornar 400 INVALID_PARAM_PROMPT', async () => {
+    const res = await fetch(`${baseUrl}/generate-video`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -119,8 +119,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'INVALID_PARAM_PROMPT');
   });
 
-  it('POST /api2/generate-image sem prompt deve retornar 400 INVALID_PARAM_PROMPT', async () => {
-    const res = await fetch(`${baseUrl}/api2/generate-image`, {
+  it('POST /generate-image sem prompt deve retornar 400 INVALID_PARAM_PROMPT', async () => {
+    const res = await fetch(`${baseUrl}/generate-image`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -134,8 +134,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'INVALID_PARAM_PROMPT');
   });
 
-  it('POST /api2/generate-audio sem text nem prompt deve retornar 400 INVALID_PARAM_AUDIO', async () => {
-    const res = await fetch(`${baseUrl}/api2/generate-audio`, {
+  it('POST /generate-audio sem text nem prompt deve retornar 400 INVALID_PARAM_AUDIO', async () => {
+    const res = await fetch(`${baseUrl}/generate-audio`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -149,8 +149,8 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'INVALID_PARAM_AUDIO');
   });
 
-  it('POST /api2/research sem query nem prompt deve retornar 400 INVALID_PARAM_QUERY', async () => {
-    const res = await fetch(`${baseUrl}/api2/research`, {
+  it('POST /research sem query nem prompt deve retornar 400 INVALID_PARAM_QUERY', async () => {
+    const res = await fetch(`${baseUrl}/research`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -164,19 +164,22 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'INVALID_PARAM_QUERY');
   });
 
-  it('POST /api2/refresh-cookies sem chave deve exigir autenticação (401)', async () => {
-    const res = await fetch(`${baseUrl}/api2/refresh-cookies`, { method: 'POST' });
+  it('POST /refresh-cookies sem chave deve exigir autenticação (401)', async () => {
+    const res = await fetch(`${baseUrl}/refresh-cookies`, { method: 'POST' });
     const body = await res.json();
 
     assert.equal(res.status, 401);
     assert.equal(body.codigo, 'MISSING_API_KEY');
   });
 
-  it('Rotas inexistentes e mídias inexistentes devem retornar 404', async () => {
-    const resMedia = await fetch(`${baseUrl}/api2/media/inexistente.mp4`);
+  it('Rotas inexistentes (incluindo prefixo antigo /api2) e mídias inexistentes devem retornar 404', async () => {
+    const resMedia = await fetch(`${baseUrl}/media/inexistente.mp4`);
     assert.equal(resMedia.status, 404);
 
-    const resUnknown = await fetch(`${baseUrl}/api2/rota-que-nao-existe`);
+    const resOldPrefix = await fetch(`${baseUrl}/api2/health`);
+    assert.equal(resOldPrefix.status, 404);
+
+    const resUnknown = await fetch(`${baseUrl}/rota-que-nao-existe`);
     const bodyUnknown = await resUnknown.json();
     assert.equal(resUnknown.status, 404);
     assert.equal(bodyUnknown.codigo, 'ROUTE_NOT_FOUND');

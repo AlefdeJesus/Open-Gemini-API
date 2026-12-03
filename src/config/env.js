@@ -59,8 +59,11 @@ export const config = Object.freeze({
   GEMINI_ACCESS_TOKEN: process.env.GEMINI_ACCESS_TOKEN || '',
   GEMINI_BUILD_LABEL: process.env.GEMINI_BUILD_LABEL || '',
   GEMINI_SESSION_ID: process.env.GEMINI_SESSION_ID || '',
+  GEMINI_MODEL_HEADER: process.env.GEMINI_MODEL_HEADER || '',
+  GEMINI_LANGUAGE: process.env.GEMINI_LANGUAGE || 'pt-BR',
+  GEMINI_EXTRA_COOKIES: process.env.GEMINI_EXTRA_COOKIES || '',
 
-  BASE_URL: (process.env.BASE_URL || 'http://localhost:3333/api2').replace(/\/+$/, ''),
+  BASE_URL: (process.env.BASE_URL || 'http://localhost:3333').replace(/\/+$/, ''),
   STORAGE_DIR: resolveProjectPath(process.env.STORAGE_DIR, './storage/media'),
   CHROME_PROFILE_DIR: resolveProjectPath(process.env.CHROME_PROFILE_DIR, './storage/chrome-profile'),
 

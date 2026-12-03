@@ -5,7 +5,11 @@ import config from '../../config/env.js';
 import { DEFAULT_VOICE, SLEEP_CALM_DEFAULT_VOICE } from '../../config/voicesCatalog.js';
 import { AppError } from '../../errors/AppError.js';
 import { ensureStorageDirectory } from '../cleanupService.js';
-import { getAuthenticatedGeminiClient } from '../gemini/geminiClient.js';
+import {
+  discoverAccountModels,
+  getAuthenticatedGeminiClient,
+  resolveModel
+} from '../gemini/geminiClient.js';
 import { synthesizeEdgeNeural } from './edgeTtsService.js';
 import {
   isCalmMode,
@@ -193,9 +197,13 @@ export async function generateAudio(promptOrOptions, extraOptions = {}) {
   }
 
   const client = await getAuthenticatedGeminiClient();
+  const discoveredModels = await discoverAccountModels(client);
+  const preferredModel =
+    resolveModel(options.model, discoveredModels) || discoveredModels[0] || Model.PLUS_PRO;
+
   let chat;
   try {
-    chat = client.newChat({ model: Model.ADVANCED_PRO });
+    chat = client.newChat({ model: preferredModel });
   } catch {
     chat = client.newChat();
   }

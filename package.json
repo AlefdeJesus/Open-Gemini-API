@@ -10,6 +10,7 @@
     "test": "node --max-http-header-size=65536 --test test/api.test.js test/ttsTextProcessor.test.js test/validatorsAndErrors.test.js test/storageAndSession.test.js",
     "login": "node scripts/login-gemini.js",
     "refresh-cookies": "node scripts/refresh-cookies.js",
+    "inspect-video-rpc": "node scripts/inspect-video-rpc.js",
     "clean-profile": "node -e \"import('./src/config/env.js').then(({ config }) => import('node:fs').then(fs => { fs.rmSync(config.CHROME_PROFILE_DIR, { recursive: true, force: true }); console.log('Perfil do Chrome limpo com sucesso.'); }))\""
   },
   "keywords": [

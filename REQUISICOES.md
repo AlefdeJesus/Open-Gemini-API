@@ -23,8 +23,8 @@ Este documento reúne todas as formas de realizar requisições para **cada tipo
 ## 🔑 Configurações e Autenticação
 
 ### URLs Base
-- **Local:** `http://localhost:3333/api2`
-- **Produção (VPS):** `https://api.example.com/api2`
+- **Local:** `http://localhost:3333`
+- **Produção (VPS):** `https://api.example.com`
 
 ### Formas de Enviar a Chave de Autenticação
 Todas as rotas sob proteção aceitam qualquer uma das duas opções abaixo:
@@ -45,22 +45,22 @@ Todas as rotas sob proteção aceitam qualquer uma das duas opções abaixo:
 Verifica a saúde da API, status dos serviços, uptime e URL base resolvida.
 
 - **Método:** `GET`
-- **Rota:** `/api2/health`
+- **Rota:** `/health`
 - **Autenticação:** Não requer chave
 
 ### cURL (Linux / macOS / Git Bash)
 ```bash
-curl -X GET "http://localhost:3333/api2/health"
+curl -X GET "http://localhost:3333/health"
 ```
 
 ### PowerShell (Windows)
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:3333/api2/health" -Method Get
+Invoke-RestMethod -Uri "http://localhost:3333/health" -Method Get
 ```
 
 ### JavaScript (Node.js 18+ / Browser Fetch)
 ```javascript
-const response = await fetch("http://localhost:3333/api2/health");
+const response = await fetch("http://localhost:3333/health");
 const data = await response.json();
 console.log(data);
 ```
@@ -69,7 +69,7 @@ console.log(data);
 ```python
 import requests
 
-response = requests.get("http://localhost:3333/api2/health")
+response = requests.get("http://localhost:3333/health")
 print(response.json())
 ```
 
@@ -78,7 +78,7 @@ print(response.json())
 {
   "sucesso": true,
   "status": "online",
-  "baseUrl": "http://localhost:3333/api2",
+  "baseUrl": "http://localhost:3333",
   "timestamp": "2026-09-19T11:55:00.000Z",
   "uptime": "142.30s",
   "versao": "1.0.0",
@@ -93,22 +93,22 @@ print(response.json())
 Retorna a lista de vozes disponíveis para síntese neural (Edge TTS), incluindo vozes otimizadas para Canais Dark, suspense, documentários e cinema.
 
 - **Método:** `GET`
-- **Rota:** `/api2/voices`
+- **Rota:** `/voices`
 - **Autenticação:** Não requer chave
 
 ### cURL
 ```bash
-curl -X GET "http://localhost:3333/api2/voices"
+curl -X GET "http://localhost:3333/voices"
 ```
 
 ### PowerShell
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:3333/api2/voices" -Method Get
+Invoke-RestMethod -Uri "http://localhost:3333/voices" -Method Get
 ```
 
 ### JavaScript
 ```javascript
-const response = await fetch("http://localhost:3333/api2/voices");
+const response = await fetch("http://localhost:3333/voices");
 const data = await response.json();
 console.log(data.vozesRecomendadasDark);
 ```
@@ -117,7 +117,7 @@ console.log(data.vozesRecomendadasDark);
 ```python
 import requests
 
-response = requests.get("http://localhost:3333/api2/voices")
+response = requests.get("http://localhost:3333/voices")
 print(response.json()["padrao"])
 ```
 
@@ -128,7 +128,7 @@ print(response.json()["padrao"])
 Gera respostas textuais, artigos, explicações e conteúdos utilizando o Gemini.
 
 - **Método:** `POST`
-- **Rota:** `/api2/generate-text`
+- **Rota:** `/generate-text`
 - **Headers:**
   - `Content-Type: application/json`
   - `x-api-key: SUA_CHAVE_AQUI` (ou `Authorization: Bearer SUA_CHAVE_AQUI`)
@@ -139,7 +139,7 @@ Gera respostas textuais, artigos, explicações e conteúdos utilizando o Gemini
 
 ### cURL
 ```bash
-curl -X POST "http://localhost:3333/api2/generate-text" \
+curl -X POST "http://localhost:3333/generate-text" \
   -H "Content-Type: application/json" \
   -H "x-api-key: SUA_CHAVE_AQUI" \
   -d '{
@@ -160,12 +160,12 @@ $body = @{
   prompt        = "Explique computação quântica em 3 tópicos diretos e objetivos."
 } | ConvertTo-Json
 
-Invoke-RestMethod -Uri "http://localhost:3333/api2/generate-text" -Method Post -Headers $headers -Body $body
+Invoke-RestMethod -Uri "http://localhost:3333/generate-text" -Method Post -Headers $headers -Body $body
 ```
 
 ### JavaScript (Node.js / Frontend)
 ```javascript
-const response = await fetch("http://localhost:3333/api2/generate-text", {
+const response = await fetch("http://localhost:3333/generate-text", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -185,7 +185,7 @@ console.log(data.output);
 ```python
 import requests
 
-url = "http://localhost:3333/api2/generate-text"
+url = "http://localhost:3333/generate-text"
 headers = {
     "Content-Type": "application/json",
     "x-api-key": "SUA_CHAVE_AQUI"
@@ -221,7 +221,7 @@ print(res.json()["output"])
 Ideal para **n8n**, scripts prontos, automações ou roteiros já gerados anteriormente. Pula o processamento do Gemini e executa imediatamente a síntese com voz neural ultra-realista.
 
 - **Método:** `POST`
-- **Rota:** `/api2/generate-audio`
+- **Rota:** `/generate-audio`
 - **Headers:**
   - `Content-Type: application/json`
   - `x-api-key: SUA_CHAVE_AQUI`
@@ -241,7 +241,7 @@ Ideal para **n8n**, scripts prontos, automações ou roteiros já gerados anteri
 
 ### cURL
 ```bash
-curl -X POST "http://localhost:3333/api2/generate-audio" \
+curl -X POST "http://localhost:3333/generate-audio" \
   -H "Content-Type: application/json" \
   -H "x-api-key: SUA_CHAVE_AQUI" \
   -d '{
@@ -271,12 +271,12 @@ $body = @{
   modo  = "suspense"
 } | ConvertTo-Json
 
-Invoke-RestMethod -Uri "http://localhost:3333/api2/generate-audio" -Method Post -Headers $headers -Body $body
+Invoke-RestMethod -Uri "http://localhost:3333/generate-audio" -Method Post -Headers $headers -Body $body
 ```
 
 ### JavaScript
 ```javascript
-const response = await fetch("http://localhost:3333/api2/generate-audio", {
+const response = await fetch("http://localhost:3333/generate-audio", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -299,7 +299,7 @@ console.log("Link do áudio gerado:", data.audioUrl);
 ```python
 import requests
 
-url = "http://localhost:3333/api2/generate-audio"
+url = "http://localhost:3333/generate-audio"
 headers = {
     "Content-Type": "application/json",
     "x-api-key": "SUA_CHAVE_AQUI"
@@ -329,7 +329,7 @@ print("Áudio URL:", res.json()["audioUrl"])
     "velocidade": "-2%",
     "tomGrave": "-3%"
   },
-  "audioUrl": "http://localhost:3333/api2/media/audio_direto_1726746800000_a1b2c3d4.mp3",
+  "audioUrl": "http://localhost:3333/media/audio_direto_1726746800000_a1b2c3d4.mp3",
   "nomeArquivo": "audio_direto_1726746800000_a1b2c3d4.mp3",
   "textoNarrado": "Documentos recém-desclassificados..."
 }
@@ -342,7 +342,7 @@ print("Áudio URL:", res.json()["audioUrl"])
 O Gemini cria a história cinematográfica completa com base no tema fornecido e, em seguida, a API sintetiza a narração automaticamente em `.mp3`.
 
 - **Método:** `POST`
-- **Rota:** `/api2/generate-audio`
+- **Rota:** `/generate-audio`
 - **Body:**
   - `prompt` *(string, obrigatório)*: Tema ou premissa da narração.
   - `voice` *(string, opcional)*: Voz desejada.
@@ -350,7 +350,7 @@ O Gemini cria a história cinematográfica completa com base no tema fornecido e
 
 ### cURL
 ```bash
-curl -X POST "http://localhost:3333/api2/generate-audio" \
+curl -X POST "http://localhost:3333/generate-audio" \
   -H "Content-Type: application/json" \
   -H "x-api-key: SUA_CHAVE_AQUI" \
   -d '{
@@ -362,7 +362,7 @@ curl -X POST "http://localhost:3333/api2/generate-audio" \
 
 ### JavaScript
 ```javascript
-const response = await fetch("http://localhost:3333/api2/generate-audio", {
+const response = await fetch("http://localhost:3333/generate-audio", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -387,7 +387,7 @@ console.log("Arquivo MP3 gerado:", data.audioUrl);
 Gera imagens fotorrealistas ou ilustrações a partir do prompt descritivo.
 
 - **Método:** `POST`
-- **Rota:** `/api2/generate-image` (ou `/api2/generate-image?stream=true` para retorno do binário direto no n8n)
+- **Rota:** `/generate-image` (ou `/generate-image?stream=true` para retorno do binário direto no n8n)
 - **Query Params (opcional):**
   - `stream=true`: Retorna diretamente o arquivo binário da imagem (`Content-Type: image/jpeg`), ideal para automações no n8n que salvam direto no disco ou no Google Drive sem precisar de outro nó.
 - **Body:**
@@ -397,7 +397,7 @@ Gera imagens fotorrealistas ou ilustrações a partir do prompt descritivo.
 
 ### cURL
 ```bash
-curl -X POST "http://localhost:3333/api2/generate-image" \
+curl -X POST "http://localhost:3333/generate-image" \
   -H "Content-Type: application/json" \
   -H "x-api-key: SUA_CHAVE_AQUI" \
   -d '{
@@ -416,14 +416,14 @@ $body = @{
   prompt = "Foto cinematográfica e hiper-realista de uma base militar abandonada na neve à noite sob aurora boreal, iluminação dramática, 8k."
 } | ConvertTo-Json
 
-Invoke-RestMethod -Uri "http://localhost:3333/api2/generate-image" -Method Post -Headers $headers -Body $body
+Invoke-RestMethod -Uri "http://localhost:3333/generate-image" -Method Post -Headers $headers -Body $body
 ```
 
 ### Python
 ```python
 import requests
 
-url = "http://localhost:3333/api2/generate-image"
+url = "http://localhost:3333/generate-image"
 headers = {
     "Content-Type": "application/json",
     "x-api-key": "SUA_CHAVE_AQUI"
@@ -441,7 +441,7 @@ Para salvar a imagem diretamente no **Google Drive** usando o **n8n**:
 
 1. **No nó HTTP Request do n8n:**
    - **Method:** `POST`
-   - **URL:** `https://api.example.com/api2/generate-image?stream=true`
+   - **URL:** `https://api.example.com/generate-image?stream=true`
    - **Headers:** `x-api-key: SUA_CHAVE_AQUI` e `Content-Type: application/json`
    - **Body (JSON):**
      ```json
@@ -468,13 +468,13 @@ Gera vídeos curtos em alta resolução com o Gemini Advanced e salva o arquivo 
 > ⚠️ **Atenção:** A renderização de vídeos pode levar entre **60 e 180 segundos**. Configure o timeout do seu cliente para no mínimo 300 segundos (5 minutos).
 
 - **Método:** `POST`
-- **Rota:** `/api2/generate-video`
+- **Rota:** `/generate-video`
 - **Body:**
   - `prompt` *(string, obrigatório)*: Descrição da cena em vídeo.
 
 ### cURL
 ```bash
-curl -X POST "http://localhost:3333/api2/generate-video" \
+curl -X POST "http://localhost:3333/generate-video" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer SUA_CHAVE_AQUI" \
   --max-time 300 \
@@ -489,7 +489,7 @@ const controller = new AbortController();
 const timeoutId = setTimeout(() => controller.abort(), 300000); // 5 minutos
 
 try {
-  const response = await fetch("http://localhost:3333/api2/generate-video", {
+  const response = await fetch("http://localhost:3333/generate-video", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -512,7 +512,7 @@ try {
 ```python
 import requests
 
-url = "http://localhost:3333/api2/generate-video"
+url = "http://localhost:3333/generate-video"
 headers = {
     "Content-Type": "application/json",
     "x-api-key": "SUA_CHAVE_AQUI"
@@ -531,7 +531,7 @@ print("URL do Vídeo:", data.get("videoUrl"))
 ```json
 {
   "sucesso": true,
-  "videoUrl": "http://localhost:3333/api2/media/video_1726747000000_b3c4d5e6.mp4",
+  "videoUrl": "http://localhost:3333/media/video_1726747000000_b3c4d5e6.mp4",
   "nomeArquivo": "video_1726747000000_b3c4d5e6.mp4",
   "thumbnailUrl": "https://contribution.usercontent.google.com/...",
   "prompt": "Gere um vídeo cinematográfico em câmera lenta..."
@@ -545,13 +545,13 @@ print("URL do Vídeo:", data.get("videoUrl"))
 Executa pesquisas aprofundadas com agentes de busca autônoma do Gemini e compila um dossiê/relatório completo em Markdown.
 
 - **Método:** `POST`
-- **Rota:** `/api2/research`
+- **Rota:** `/research`
 - **Body:**
   - `query` *(string, obrigatório - ou `prompt`)*: O tema da investigação.
 
 ### cURL
 ```bash
-curl -X POST "http://localhost:3333/api2/research" \
+curl -X POST "http://localhost:3333/research" \
   -H "Content-Type: application/json" \
   -H "x-api-key: SUA_CHAVE_AQUI" \
   --max-time 300 \
@@ -564,7 +564,7 @@ curl -X POST "http://localhost:3333/api2/research" \
 ```python
 import requests
 
-url = "http://localhost:3333/api2/research"
+url = "http://localhost:3333/research"
 headers = {
     "Content-Type": "application/json",
     "x-api-key": "SUA_CHAVE_AQUI"
@@ -593,34 +593,34 @@ print(res.json()["relatorio"])
 Os arquivos gerados são servidos estaticamente e podem ser consumidos diretamente via navegador, player de vídeo/áudio ou baixados no disco.
 
 - **Método:** `GET`
-- **Rota:** `/api2/media/:nomeDoArquivo` (ou `/media/:nomeDoArquivo`)
+- **Rota:** `/media/:nomeDoArquivo`
 - **Autenticação:** Pública (não requer chave)
 - **Tempo de Retenção:** 4 horas (limpeza automática programada)
 
 ### Baixar com cURL
 ```bash
-curl -O "http://localhost:3333/api2/media/audio_direto_1726746800000_a1b2c3d4.mp3"
+curl -O "http://localhost:3333/media/audio_direto_1726746800000_a1b2c3d4.mp3"
 ```
 
 ### Baixar com PowerShell
 ```powershell
-Invoke-WebRequest -Uri "http://localhost:3333/api2/media/video_1726747000000_b3c4d5e6.mp4" -OutFile "video.mp4"
+Invoke-WebRequest -Uri "http://localhost:3333/media/video_1726747000000_b3c4d5e6.mp4" -OutFile "video.mp4"
 ```
 
 ### Uso Direto em HTML / Frontend
 ```html
 <!-- Player de Áudio -->
 <audio controls>
-  <source src="http://localhost:3333/api2/media/audio_direto_1726746800000_a1b2c3d4.mp3" type="audio/mp3">
+  <source src="http://localhost:3333/media/audio_direto_1726746800000_a1b2c3d4.mp3" type="audio/mp3">
 </audio>
 
 <!-- Player de Vídeo -->
 <video controls width="640">
-  <source src="http://localhost:3333/api2/media/video_1726747000000_b3c4d5e6.mp4" type="video/mp4">
+  <source src="http://localhost:3333/media/video_1726747000000_b3c4d5e6.mp4" type="video/mp4">
 </video>
 
 <!-- Imagem -->
-<img src="http://localhost:3333/api2/media/image_1726746900000_0_e5f6a7b8.png" alt="Gerada por IA" />
+<img src="http://localhost:3333/media/image_1726746900000_0_e5f6a7b8.png" alt="Gerada por IA" />
 ```
 
 ---
@@ -632,7 +632,7 @@ Se você utiliza o **n8n** para criar vídeos ou podcasts automáticos de canais
 1. Adicione um nó **HTTP Request**.
 2. Configure os campos principais:
    - **Method:** `POST`
-   - **URL:** `http://localhost:3333/api2/generate-audio` (ou sua URL de produção)
+   - **URL:** `http://localhost:3333/generate-audio` (ou sua URL de produção)
    - **Authentication:** `Generic Credential Type` -> `Header Auth` (ou adicione direto nos Headers)
    - **Headers:**
      - `Content-Type`: `application/json`
