@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import config from '../config/env.js';
 import { findChromeExecutable } from './browser/chromeLocator.js';
+import { getChromeTlsArgs, runWithChromeProfileLock } from './browser/chromeProfileLock.js';
 import {
   buildPuppeteerCookies,
   onSessionUpdated,
@@ -166,7 +167,7 @@ export function refreshGeminiCookies(options = {}) {
     return inFlightRefresh;
   }
 
-  inFlightRefresh = runCookieRefresh(options).finally(() => {
+  inFlightRefresh = runWithChromeProfileLock(() => runCookieRefresh(options)).finally(() => {
     inFlightRefresh = null;
   });
   return inFlightRefresh;
@@ -203,6 +204,7 @@ async function runCookieRefresh(options = {}) {
         '--disable-blink-features=AutomationControlled',
         '--no-first-run',
         '--disable-infobars',
+        ...getChromeTlsArgs(),
         ...(headless
           ? ['--window-size=1280,800']
           : ['--start-maximized', '--window-position=0,0']),

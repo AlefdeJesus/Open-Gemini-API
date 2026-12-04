@@ -187,6 +187,7 @@ async function persistVideoAssets(videoObj, uniqueName) {
       console.log('[VIDEO GENERATION] Baixando vídeo .mp4 com cookies da sessão...');
       const dl = await downloadAuthenticatedMedia(videoObj.url, destVideoPath, {
         cookies: sessionCookies,
+        cid: videoObj.cid || null,
         kind: 'video',
         timeoutMs: config.GEMINI_TIMEOUT_MS || 300000
       });
@@ -302,8 +303,10 @@ async function extractVideoFromChatByCid(client, cid) {
 
       const uniqueUrls = [...new Set(extractedUrls)];
       if (uniqueUrls.length > 0) {
-        const videoUrl = uniqueUrls.length >= 2 ? uniqueUrls[1] : uniqueUrls[0];
-        const thumbUrl = uniqueUrls.length >= 2 ? uniqueUrls[0] : null;
+        const videoUrl =
+          uniqueUrls.find((u) => /filename=video|\.mp4/i.test(u)) ||
+          (uniqueUrls.length >= 2 ? uniqueUrls[1] : uniqueUrls[0]);
+        const thumbUrl = uniqueUrls.find((u) => u !== videoUrl) || null;
         const videoObj = new GeneratedVideo({
           url: videoUrl,
           thumbnail: thumbUrl,

@@ -47,11 +47,15 @@ const ENDPOINTS = [
   },
   {
     id: 'status', label: '⚙️ Status', method: 'GET', path: '/health',
-    hint: 'Diagnóstico rápido da API e da sessão Google.',
+    hint: 'Diagnóstico rápido da API, recuperação de vídeo do histórico (sem gastar cota) e sessão Google.',
     fields: [
       {
         name: '__endpoint', label: 'Consulta', type: 'select',
-        options: ['GET /health', 'GET /models', 'GET /session-status', 'GET /recent-videos', 'POST /refresh-cookies']
+        options: ['GET /health', 'GET /recent-videos', 'GET /models', 'GET /session-status', 'POST /refresh-cookies']
+      },
+      {
+        name: 'cid', label: 'CID da conversa (opcional, apenas para GET /recent-videos)', type: 'text',
+        placeholder: 'ex: c_c2679180ec48e260'
       }
     ]
   }
@@ -125,8 +129,9 @@ function resolveRequest() {
   const ep = state.current;
   const data = readForm();
   if (ep.id === 'status') {
-    const [method, path] = (data.__endpoint || 'GET /health').split(' ');
-    return { method, path, body: null };
+    const [method, rawPath] = (data.__endpoint || 'GET /health').split(' ');
+    const query = rawPath === '/recent-videos' && data.cid ? `?cid=${encodeURIComponent(data.cid)}` : '';
+    return { method, path: `${rawPath}${query}`, body: null };
   }
   return { method: ep.method, path: ep.path, body: Object.keys(data).length ? data : null };
 }
