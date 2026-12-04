@@ -234,22 +234,31 @@ function parseModelsFromOtAQ7bPayload(rootNode) {
  * Ordena os modelos descobertos colocando os modelos multimodais completos (Neon, Carbon, Auto)
  * antes dos modelos leves de texto rápido (Hydrogen / Flash).
  */
-export function prioritizeDiscoveredModels(models = [], { preferFastText = false } = {}) {
+export function prioritizeDiscoveredModels(
+  models = [],
+  { preferFastText = false, forVideo = false } = {}
+) {
   const scoreModel = (m) => {
     const label = `${m.model_name || ''} ${m.display_name || ''} ${m.description || ''}`.toLowerCase();
-    if (preferFastText) {
-      if (label.includes('neon')) return 1;
+    if (forVideo) {
+      // Na geração de vídeo, "Auto" e "4 Hydrogen" acionam o Veo diretamente sem erro de plano
+      if (label.includes('auto')) return 1;
       if (label.includes('hydrogen') || label.includes('flash')) return 2;
-      if (label.includes('auto')) return 3;
+      if (label.includes('neon')) return 3;
       if (label.includes('carbon')) return 4;
       return 5;
     }
-    // Para vídeo e imagem, Neon, Carbon e Auto possuem as ferramentas de mídia completas (Veo / Imagen)
-    if (label.includes('neon')) return 1;
-    if (label.includes('carbon')) return 2;
-    if (label.includes('auto')) return 3;
-    if (label.includes('pro')) return 4;
-    if (label.includes('hydrogen') || label.includes('flash')) return 10;
+    if (preferFastText) {
+      if (label.includes('auto')) return 1;
+      if (label.includes('hydrogen') || label.includes('flash')) return 2;
+      if (label.includes('neon')) return 3;
+      if (label.includes('carbon')) return 4;
+      return 5;
+    }
+    if (label.includes('auto')) return 1;
+    if (label.includes('neon')) return 2;
+    if (label.includes('carbon')) return 3;
+    if (label.includes('hydrogen') || label.includes('flash')) return 4;
     return 5;
   };
 

@@ -7,7 +7,11 @@ import {
 } from './gemini/geminiClient.js';
 import { deepResearch, generateText } from './gemini/textService.js';
 import { generateImage, resolveImageStreamPayload } from './gemini/imageService.js';
-import { generateVideo, prepareImageFile } from './gemini/videoService.js';
+import {
+  generateVideo,
+  prepareImageFile,
+  recoverLatestVideoFromHistory
+} from './gemini/videoService.js';
 import { generateAudio } from './tts/audioService.js';
 
 export {
@@ -17,6 +21,7 @@ export {
   resolveModel,
   generateText,
   generateVideo,
+  recoverLatestVideoFromHistory,
   prepareImageFile,
   generateImage,
   resolveImageStreamPayload,
@@ -32,6 +37,7 @@ export default {
   resolveModel,
   generateText,
   generateVideo,
+  recoverLatestVideoFromHistory,
   generateImage,
   resolveImageStreamPayload,
   generateAudio,

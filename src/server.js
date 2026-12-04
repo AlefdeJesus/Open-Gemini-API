@@ -28,8 +28,10 @@ const server = app.listen(config.PORT, () => {
   console.log('------------------------------------------------------');
   console.log('Endpoints disponíveis:');
   console.log(`  [GET]  ${config.BASE_URL}/health`);
+  console.log(`  [GET]  ${config.BASE_URL}/models`);
   console.log(`  [POST] ${config.BASE_URL}/generate-text`);
   console.log(`  [POST] ${config.BASE_URL}/generate-video`);
+  console.log(`  [GET]  ${config.BASE_URL}/recent-videos`);
   console.log(`  [POST] ${config.BASE_URL}/generate-image`);
   console.log(`  [POST] ${config.BASE_URL}/generate-audio`);
   console.log(`  [POST] ${config.BASE_URL}/research`);

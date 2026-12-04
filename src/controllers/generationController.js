@@ -170,6 +170,23 @@ export async function postGenerateAudio(req, res) {
   }
 }
 
+export async function getRecentVideo(req, res) {
+  try {
+    const baseUrl = getRequestBaseUrl(req);
+    const result = await geminiService.recoverLatestVideoFromHistory({
+      baseUrl,
+      cid: req.query?.cid || null
+    });
+
+    return res.status(200).json({
+      sucesso: true,
+      ...result
+    });
+  } catch (error) {
+    return sendFormattedError(res, error);
+  }
+}
+
 export async function postResearch(req, res) {
   try {
     const queryText = requireNonEmptyString(
