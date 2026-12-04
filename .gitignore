@@ -26,3 +26,6 @@ yarn-error.log*
 Thumbs.db
 *.tmp
 temp/
+.vscode/
+*.pem
+*.key

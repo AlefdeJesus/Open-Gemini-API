@@ -137,7 +137,7 @@ async function saveMusicMediaItems(mediaItems, baseUrl) {
 
   for (let i = 0; i < mediaItems.length; i++) {
     const mediaObj = mediaItems[i];
-    const uniqueName = `audio_${Date.now()}_${i}_${crypto.randomBytes(4).toString('hex')}`;
+    const uniqueName = `audio_${Date.now()}_${i}_${crypto.randomBytes(12).toString('hex')}`;
 
     const saveResult = await mediaObj.save({
       savePath: config.STORAGE_DIR,
@@ -173,7 +173,7 @@ export async function generateAudio(promptOrOptions, extraOptions = {}) {
 
   if (directText && typeof directText === 'string' && directText.trim() !== '') {
     const cleanScript = directText.trim();
-    const uniqueName = `audio_direto_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const uniqueName = `audio_direto_${Date.now()}_${crypto.randomBytes(12).toString('hex')}`;
 
     console.log(
       `[AUDIO GENERATION] Roteiro direto recebido (${cleanScript.length} caracteres). Executando TTS (${profile.voice})...`
@@ -218,7 +218,7 @@ export async function generateAudio(promptOrOptions, extraOptions = {}) {
   }
 
   if (response.text && response.text.trim() !== '') {
-    const uniqueName = `audio_dark_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const uniqueName = `audio_dark_${Date.now()}_${crypto.randomBytes(12).toString('hex')}`;
     const mp3Path = await synthesizeEdgeNeural(
       response.text,
       config.STORAGE_DIR,

@@ -27,11 +27,29 @@ function resolveProjectPath(rawPath, fallbackRelative) {
   return path.isAbsolute(target) ? target : path.resolve(projectRoot, target);
 }
 
+const INSECURE_API_KEYS = new Set([
+  'sua_chave_secreta_aqui',
+  'dev-local-default-key-change-in-production',
+  'changeme',
+  'secret'
+]);
+
 const API_SECRET_KEY = process.env.API_SECRET_KEY;
-if (!API_SECRET_KEY) {
+const hasInsecureApiKey =
+  !API_SECRET_KEY || INSECURE_API_KEYS.has(API_SECRET_KEY) || API_SECRET_KEY.length < 16;
+
+if (hasInsecureApiKey) {
+  if (process.env.NODE_ENV === 'production') {
+    // Em produção NUNCA aceitamos chave ausente, de exemplo ou curta: qualquer pessoa poderia usar sua conta Google.
+    console.error(
+      '\x1b[31m[ERRO DE SEGURANÇA] API_SECRET_KEY ausente, de exemplo ou com menos de 16 caracteres. ' +
+      'Gere uma chave forte (ex.: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))") e defina no .env.\x1b[0m'
+    );
+    process.exit(1);
+  }
   console.warn(
-    '\x1b[33m[AVISO DE SEGURANÇA] A variável API_SECRET_KEY não foi definida no .env! ' +
-    'Utilizando chave padrão temporária para testes locais. Defina uma chave segura em produção.\x1b[0m'
+    '\x1b[33m[AVISO DE SEGURANÇA] API_SECRET_KEY ausente ou insegura. Ok para testes locais, ' +
+    'mas o servidor NÃO iniciará com NODE_ENV=production enquanto não houver uma chave forte.\x1b[0m'
   );
 }
 
@@ -79,6 +97,8 @@ export const config = Object.freeze({
   RATE_LIMIT_WINDOW_MS: parseInt(process.env.RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000), 10),
   RATE_LIMIT_MAX: parseInt(process.env.RATE_LIMIT_MAX || '100', 10),
   CORS_ORIGIN: process.env.CORS_ORIGIN || '*',
+  // Número de proxies reversos confiáveis (0 = sem proxy; 1 = Nginx/Cloudflare na frente)
+  TRUST_PROXY: parseInt(process.env.TRUST_PROXY || '0', 10),
 
   PROJECT_ROOT: projectRoot
 });

@@ -5,7 +5,7 @@ Obrigado pelo interesse em contribuir com o projeto! Este documento reúne as di
 ## Pré-requisitos
 
 - **Node.js** `>= 18.0.0` (ES Modules nativo e `node:test`).
-- **Google Chrome** ou **Chromium** instalado localmente (necessário apenas para testar login interativo, renovação de cookies e download autenticado via Puppeteer).
+- **Google Chrome** ou **Chromium** instalado localmente (necessário apenas para login interativo, renovação de cookies e o fallback de download).
 
 ## Configuração do Ambiente Local
 
@@ -22,13 +22,17 @@ Obrigado pelo interesse em contribuir com o projeto! Este documento reúne as di
    npm test
    ```
 
+> Antes de contribuir, leia o [Código de Conduta](CODE_OF_CONDUCT.md) e a [Política de Segurança](SECURITY.md). **Nunca** cole cookies ou tokens em issues/PRs.
+
 ## Organização da Arquitetura
 
 - `src/config/`: carregamento centralizado de variáveis de ambiente (`env.js`) e catálogos estáticos (`voicesCatalog.js`).
 - `src/routes/` e `src/controllers/`: camada HTTP (extração de parâmetros, cabeçalhos, streaming e envio de respostas JSON). Evite colocar regras de negócio ou chamadas diretas ao SDK nas rotas.
 - `src/services/gemini/`: cliente autenticado e serviços de geração (`textService.js`, `imageService.js`, `videoService.js`).
 - `src/services/tts/`: processamento puro de texto/prosódia (`ttsTextProcessor.js`), cliente WebSocket (`edgeTtsService.js`) e orquestração de áudio (`audioService.js`).
-- `src/services/browser/` e `src/services/session/`: localização do Chrome, renovação de cookies, download de mídia e estado de sessão compartilhado (`sessionStore.js`).
+- `src/services/browser/` e `src/services/session/`: localização do Chrome (`chromeLocator.js`) e estado de sessão compartilhado (`sessionStore.js`).
+- `src/services/cookieRefresher.js`, `mediaDownloader.js`, `puppeteerDownloader.js`: renovação de sessão e download autenticado de mídia.
+- `public/`: playground estático (sem build; mantenha sem dependências e sem `innerHTML` com dados externos por causa do CSP).
 - `src/errors/` e `src/utils/`: erros operacionais (`AppError.js`), mapeamento de falhas do SDK e validadores reutilizáveis.
 
 ## Diretrizes de Código e Segurança

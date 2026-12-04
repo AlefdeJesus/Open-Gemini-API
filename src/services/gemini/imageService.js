@@ -91,7 +91,14 @@ async function tryDirectAuthenticatedDownload(downloadUrl, previewUrl, destPath,
         'User-Agent': DEFAULT_USER_AGENT,
         Referer: 'https://gemini.google.com/'
       };
-      if (cookieHeader && (candidateUrl.includes('/gg') || candidateUrl.includes('lh3.googleusercontent.com'))) {
+      let host = '';
+      try {
+        host = new URL(candidateUrl).hostname;
+      } catch {
+        continue;
+      }
+      // Cookies de sessão só são enviados para hosts do Google
+      if (cookieHeader && /(^|\.)(googleusercontent\.com|google\.com)$/i.test(host)) {
         headers.Cookie = cookieHeader;
       }
 
@@ -112,7 +119,7 @@ async function tryDirectAuthenticatedDownload(downloadUrl, previewUrl, destPath,
 }
 
 async function persistGeneratedImage(imgObj, index, baseUrl, cookieHeader) {
-  const uniqueName = `image_${Date.now()}_${index}_${crypto.randomBytes(4).toString('hex')}`;
+  const uniqueName = `image_${Date.now()}_${index}_${crypto.randomBytes(12).toString('hex')}`;
   const downloadUrl = await resolveFullSizeRpcUrl(imgObj);
   const localFileName = `${uniqueName}.jpg`;
   const destPath = path.join(config.STORAGE_DIR, localFileName);

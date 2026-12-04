@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gemini Custom API · Playground</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">✦</span>
+      <div>
+        <h1>Gemini Custom API</h1>
+        <p>Playground interativo · teste cada endpoint sem escrever código</p>
+      </div>
+    </div>
+    <div class="conn">
+      <label>URL da API
+        <input id="baseUrl" type="text" spellcheck="false" />
+      </label>
+      <label>API Key
+        <input id="apiKey" type="password" placeholder="valor de API_SECRET_KEY" autocomplete="off" />
+      </label>
+      <button id="btnHealth" class="ghost" type="button">Testar conexão</button>
+      <span id="healthDot" class="dot" title="status"></span>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs" role="tablist"></nav>
+
+  <main class="layout">
+    <section class="panel">
+      <h2 id="panelTitle"></h2>
+      <p id="panelHint" class="hint"></p>
+      <form id="form" autocomplete="off"></form>
+      <div class="actions">
+        <button id="btnSend" type="submit" form="form" class="primary">Enviar</button>
+        <span id="timer" class="timer"></span>
+      </div>
+      <details class="curl">
+        <summary>Ver como cURL</summary>
+        <pre id="curl"></pre>
+        <button id="btnCopyCurl" class="ghost small" type="button">Copiar</button>
+      </details>
+    </section>
+
+    <section class="panel result">
+      <h2>Resultado <span id="statusBadge" class="badge"></span></h2>
+      <div id="media" class="media"></div>
+      <pre id="output" class="output">Preencha o formulário e clique em <b>Enviar</b>.</pre>
+    </section>
+  </main>
+
+  <footer>
+    <a href="https://github.com/AlefdeJesus/Open-Gemini-API" target="_blank" rel="noreferrer">GitHub</a> ·
+    Uso pessoal e educacional · Projeto não afiliado ao Google
+  </footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

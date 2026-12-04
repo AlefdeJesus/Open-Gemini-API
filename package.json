@@ -1,13 +1,13 @@
 {
   "name": "gemini-custom-api",
-  "version": "1.0.0",
-  "description": "API REST protegida em Node.js com Express e gemini-web-sdk para geração de texto, imagens, vídeos, áudios e deep research.",
+  "version": "1.1.0",
+  "description": "API REST em Node.js (Express) que usa sua conta Google Gemini para gerar texto, imagens, vídeos, áudios e deep research, com playground interativo.",
   "main": "src/server.js",
   "type": "module",
   "scripts": {
     "start": "node --max-http-header-size=65536 src/server.js",
     "dev": "node --max-http-header-size=65536 --watch src/server.js",
-    "test": "node --max-http-header-size=65536 --test test/api.test.js test/ttsTextProcessor.test.js test/validatorsAndErrors.test.js test/storageAndSession.test.js",
+    "test": "node --max-http-header-size=65536 --test test/api.test.js test/ttsTextProcessor.test.js test/validatorsAndErrors.test.js test/storageAndSession.test.js test/mediaAndSecurity.test.js",
     "login": "node scripts/login-gemini.js",
     "refresh-cookies": "node scripts/refresh-cookies.js",
     "inspect-video-rpc": "node scripts/inspect-video-rpc.js",
@@ -19,13 +19,23 @@
     "express",
     "api-rest",
     "ai",
+    "veo",
     "video-generation",
     "image-generation",
-    "audio-generation",
+    "text-to-speech",
+    "n8n",
     "nodejs"
   ],
   "author": "Alef Santos",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlefdeJesus/Open-Gemini-API.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AlefdeJesus/Open-Gemini-API/issues"
+  },
+  "homepage": "https://github.com/AlefdeJesus/Open-Gemini-API#readme",
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

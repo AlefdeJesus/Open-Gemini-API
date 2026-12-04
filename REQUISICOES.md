@@ -464,20 +464,24 @@ Para salvar a imagem diretamente no **Google Drive** usando o **n8n**:
 
 ## 7. Geração de Vídeo (.mp4)
 
-Gera vídeos curtos em alta resolução com o Gemini Advanced e salva o arquivo `.mp4` no servidor.
-> ⚠️ **Atenção:** A renderização de vídeos pode levar entre **60 e 180 segundos**. Configure o timeout do seu cliente para no mínimo 300 segundos (5 minutos).
+Gera vídeos curtos com o Veo (via sua conta Gemini) e salva o `.mp4` no servidor.
+> ⚠️ **Atenção:** a renderização leva entre **1 e 3 minutos** (às vezes mais). Configure o timeout do cliente/proxy para **no mínimo 600 segundos**.
+> 🎟️ **Cota:** cada chamada envia **um único pedido** e consome 1 crédito da cota diária da conta. **Não repita a requisição enquanto aguarda.** Se a geração terminar mas o download falhar (`502 VIDEO_DOWNLOAD_FAILED`), recupere com `GET /recent-videos?cid=...` sem gastar cota.
 
 - **Método:** `POST`
 - **Rota:** `/generate-video`
 - **Body:**
   - `prompt` *(string, obrigatório)*: Descrição da cena em vídeo.
+  - `aspectRatio` *(string, opcional)*: `16:9` ou `9:16`.
+  - `image` *(string, opcional)*: imagem de referência (URL pública, data URI ou base64).
+  - `model` *(string, opcional)*: `model_name` listado em `GET /models` (padrão: Auto).
 
 ### cURL
 ```bash
 curl -X POST "http://localhost:3333/generate-video" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer SUA_CHAVE_AQUI" \
-  --max-time 300 \
+  --max-time 600 \
   -d '{
     "prompt": "Gere um vídeo cinematográfico em câmera lenta de ondas bioluminescentes quebrando em uma praia deserta à meia-noite."
   }'
@@ -486,7 +490,7 @@ curl -X POST "http://localhost:3333/generate-video" \
 ### JavaScript (com AbortSignal / Timeout estendido)
 ```javascript
 const controller = new AbortController();
-const timeoutId = setTimeout(() => controller.abort(), 300000); // 5 minutos
+const timeoutId = setTimeout(() => controller.abort(), 600000); // 10 minutos
 
 try {
   const response = await fetch("http://localhost:3333/generate-video", {
@@ -620,7 +624,7 @@ Invoke-WebRequest -Uri "http://localhost:3333/media/video_1726747000000_b3c4d5e6
 </video>
 
 <!-- Imagem -->
-<img src="http://localhost:3333/media/image_1726746900000_0_e5f6a7b8.png" alt="Gerada por IA" />
+<img src="http://localhost:3333/media/image_1726746900000_0_e5f6a7b8.jpg" alt="Gerada por IA" />
 ```
 
 ---
@@ -675,8 +679,38 @@ A API inclui um sistema de auto-renovação de cookies em segundo plano com perf
 |:---|:---|:---|
 | **401 Unauthorized** | `MISSING_API_KEY` | Nenhum cabeçalho `x-api-key` ou `Authorization` foi fornecido. |
 | **401 Unauthorized** | `INVALID_API_KEY` | A chave fornecida não confere com a `API_SECRET_KEY` do `.env`. |
-| **401 Unauthorized** | `GEMINI_AUTH_EXPIRED` | O cookie `__Secure-1PSID` expirou na Google. Renove no `.env`. |
+| **401 Unauthorized** | `GEMINI_AUTH_EXPIRED` | A sessão Google expirou. Rode `npm run login`. |
 | **400 Bad Request** | `INVALID_PARAM_PROMPT` | O campo `prompt` está vazio ou não foi enviado. |
 | **400 Bad Request** | `INVALID_PARAM_AUDIO` | Nenhum campo `text` ou `prompt` foi informado na rota de áudio. |
 | **429 Too Many Requests** | `RATE_LIMIT_EXCEEDED` | Limite de 100 req/15min por IP foi excedido. Aguarde alguns minutos. |
-| **422 Unprocessable Entity**| `NO_VIDEO_GENERATED` | A conta Google não possui plano Gemini Advanced ou o modelo recusou o prompt. |
+| **422 Unprocessable Entity**| `NO_VIDEO_GENERATED` | O modelo recusou o prompt ou a conta não tem geração de vídeo. Teste o mesmo prompt em gemini.google.com e veja `GET /models`. |
+| **429 Too Many Requests** | `GOOGLE_VIDEO_CAPACITY_LIMIT` | Cota diária de vídeos da conta esgotada. Aguarde o horário de reset. |
+| **502 Bad Gateway** | `VIDEO_DOWNLOAD_FAILED` | O vídeo foi gerado mas o download falhou. Use `GET /recent-videos?cid=<cid>` (não gasta cota). |
+| **404 Not Found** | `NO_RECENT_VIDEO_FOUND` | Nenhum vídeo pronto nas conversas recentes da conta. |
+| **400 Bad Request** | `INVALID_PARAM_IMAGE` | Imagem de referência inválida (use URL pública, data URI ou base64; caminhos locais e redes privadas são bloqueados). |
+
+---
+
+## 12. Rotas de Gestão (todas exigem API Key)
+
+### `GET /models` — modelos disponíveis na sua conta
+```bash
+curl "http://localhost:3333/models" -H "x-api-key: SUA_CHAVE_AQUI"
+```
+Use o `model_name` retornado no campo `model` de `/generate-text`, `/generate-image` e `/generate-video`. Com `?refresh=true` a lista é consultada novamente no Google.
+
+### `GET /recent-videos` — recupera vídeo pronto do histórico (sem gastar cota)
+```bash
+curl "http://localhost:3333/recent-videos" -H "x-api-key: SUA_CHAVE_AQUI"
+curl "http://localhost:3333/recent-videos?cid=c_xxxxxxxx" -H "x-api-key: SUA_CHAVE_AQUI"
+```
+Resposta: `{ "sucesso": true, "cid": "...", "videoUrl": "http://localhost:3333/media/video_....mp4", "nomeArquivo": "...", "thumbnailUrl": "..." }`.
+
+### `GET /session-status` e `POST /refresh-cookies`
+```bash
+curl "http://localhost:3333/session-status" -H "x-api-key: SUA_CHAVE_AQUI"
+curl -X POST "http://localhost:3333/refresh-cookies" -H "x-api-key: SUA_CHAVE_AQUI"
+```
+`/renew-cookies` continua existindo como alias de `/refresh-cookies`.
+
+> 💡 **Mais fácil:** abra `http://localhost:3333/playground/` para testar todas as rotas com formulários.

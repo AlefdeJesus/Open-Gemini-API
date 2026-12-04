@@ -27,6 +27,7 @@ const server = app.listen(config.PORT, () => {
   console.log(`• Mídias:         ${config.STORAGE_DIR}`);
   console.log('------------------------------------------------------');
   console.log('Endpoints disponíveis:');
+  console.log(`  [GET]  ${config.BASE_URL}/playground   <- painel interativo para testar a API`);
   console.log(`  [GET]  ${config.BASE_URL}/health`);
   console.log(`  [GET]  ${config.BASE_URL}/models`);
   console.log(`  [POST] ${config.BASE_URL}/generate-text`);
@@ -54,3 +55,11 @@ function handleShutdown(signal) {
 
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));
+
+// Evita derrubar o servidor (e vídeos em andamento) por uma promise rejeitada fora de try/catch
+process.on('unhandledRejection', (reason) => {
+  console.error('[SISTEMA] unhandledRejection:', reason);
+});
+process.on('uncaughtException', (error) => {
+  console.error('[SISTEMA] uncaughtException:', error);
+});

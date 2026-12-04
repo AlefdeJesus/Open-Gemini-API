@@ -172,6 +172,29 @@ describe('API Gemini HTTP Integration & Contracts', () => {
     assert.equal(body.codigo, 'MISSING_API_KEY');
   });
 
+  it('Rotas que acionam a conta Google (/models, /session-status, /renew-cookies, /recent-videos) exigem API Key', async () => {
+    const protectedRoutes = [
+      ['GET', '/models'],
+      ['GET', '/session-status'],
+      ['POST', '/renew-cookies'],
+      ['GET', '/recent-videos']
+    ];
+    for (const [method, route] of protectedRoutes) {
+      const res = await fetch(`${baseUrl}${route}`, { method });
+      const body = await res.json();
+      assert.equal(res.status, 401, `${method} ${route} deveria exigir autenticação`);
+      assert.equal(body.codigo, 'MISSING_API_KEY');
+    }
+  });
+
+  it('GET /playground/ serve o painel interativo sem exigir chave', async () => {
+    const res = await fetch(`${baseUrl}/playground/`);
+    const html = await res.text();
+
+    assert.equal(res.status, 200);
+    assert.match(html, /Gemini Custom API/);
+  });
+
   it('Rotas inexistentes (incluindo prefixo antigo /api2) e mídias inexistentes devem retornar 404', async () => {
     const resMedia = await fetch(`${baseUrl}/media/inexistente.mp4`);
     assert.equal(resMedia.status, 404);

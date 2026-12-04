@@ -6,7 +6,6 @@ import { isModelRefusalResponse } from '../tts/ttsTextProcessor.js';
 import {
   discoverAccountModels,
   getAuthenticatedGeminiClient,
-  getGeminiClient,
   resolveModel
 } from './geminiClient.js';
 
@@ -117,8 +116,9 @@ export async function generateText(prompt, options = {}) {
 }
 
 export async function deepResearch(query) {
-  const client = getGeminiClient();
-  console.log(`[DEEP RESEARCH] Iniciando pesquisa profunda sobre: "${query}"...`);
+  const client = await getAuthenticatedGeminiClient();
+  const preview = String(query || '').slice(0, 80);
+  console.log(`[DEEP RESEARCH] Iniciando pesquisa profunda sobre: "${preview}"...`);
 
   const result = await client.research(query, {
     wait: true,

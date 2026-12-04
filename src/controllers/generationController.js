@@ -12,6 +12,22 @@ import {
 const PROMPT_REQUIRED_MESSAGE =
   "O parâmetro 'prompt' é obrigatório e deve ser uma string não vazia.";
 
+/** Remove campos internos (caminho absoluto do servidor, URL autenticada do Google) das respostas JSON. */
+function stripInternalFields(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const {
+    caminhoLocal: _caminhoLocal,
+    googleUrl: _googleUrl,
+    caminhoMp3: _caminhoMp3,
+    caminhoMp4: _caminhoMp4,
+    ...safe
+  } = payload;
+  if (Array.isArray(safe.audios)) {
+    safe.audios = safe.audios.map(stripInternalFields);
+  }
+  return safe;
+}
+
 function sendFormattedError(res, error) {
   const formatted = formatGeminiError(error);
   return res.status(formatted.status).json({
@@ -88,7 +104,8 @@ export async function postGenerateImage(req, res) {
 
     const baseUrl = getRequestBaseUrl(req);
     const result = await geminiService.generateImage(promptText, {
-      ...req.body,
+      model: req.body?.model,
+      aspectRatio: req.body?.aspectRatio || req.body?.aspect_ratio,
       baseUrl
     });
 
@@ -118,7 +135,7 @@ export async function postGenerateImage(req, res) {
       sucesso: true,
       imageUrl: result.imageUrl,
       total: result.total,
-      imagens: result.imagens,
+      imagens: (result.imagens || []).map(stripInternalFields),
       prompt: promptText
     });
   } catch (error) {
@@ -144,9 +161,15 @@ export async function postGenerateAudio(req, res) {
 
     const baseUrl = getRequestBaseUrl(req);
     const result = await geminiService.generateAudio({
-      ...req.body,
       prompt: promptText,
       text: directText,
+      voice: req.body?.voice,
+      rate: req.body?.rate,
+      pitch: req.body?.pitch,
+      volume: req.body?.volume,
+      modo: req.body?.modo,
+      pausePonto: req.body?.pausePonto || req.body?.pausaPonto,
+      model: req.body?.model,
       baseUrl
     });
 
@@ -163,7 +186,7 @@ export async function postGenerateAudio(req, res) {
     return res.status(200).json({
       sucesso: true,
       ...(promptText ? { prompt: promptText } : {}),
-      ...result
+      ...stripInternalFields(result)
     });
   } catch (error) {
     return sendFormattedError(res, error);

@@ -1,4 +1,5 @@
 import express from 'express';
+import path from 'node:path';
 import helmet from 'helmet';
 import cors from 'cors';
 import config from './config/env.js';
@@ -8,8 +9,9 @@ import apiRouter from './routes/index.js';
 
 const app = express();
 
-// Necessário atrás de proxy reverso (ex: Nginx) para identificar o IP real em X-Forwarded-For no Rate Limiting
-app.set('trust proxy', 1);
+// Só confie em X-Forwarded-For se houver proxy reverso real (TRUST_PROXY=1). Sem proxy, qualquer cliente
+// poderia forjar o cabeçalho e burlar o rate limit por IP.
+app.set('trust proxy', config.TRUST_PROXY);
 
 app.use(
   helmet({
@@ -24,7 +26,8 @@ app.use(
     origin: config.CORS_ORIGIN,
     methods: ['GET', 'POST', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
-    credentials: true
+    // credentials + origin '*' é inválido nos navegadores; só habilita com origem explícita
+    credentials: config.CORS_ORIGIN !== '*'
   })
 );
 
@@ -44,13 +47,17 @@ const mediaStaticMiddleware = express.static(config.STORAGE_DIR, {
 
 app.use('/media', mediaStaticMiddleware);
 
+// Painel interativo (HTML/JS estáticos, sem segredos). A API Key é digitada no navegador pelo usuário.
+app.use('/playground', express.static(path.join(config.PROJECT_ROOT, 'public'), { index: 'index.html' }));
+
 app.use('/', apiLimiter);
 app.use('/', apiRouter);
 
 app.get('/', (_req, res) => {
   res.status(200).json({
     sucesso: true,
-    mensagem: 'API Gemini Web SDK online. Endpoints disponíveis.',
+    mensagem: 'API Gemini Web SDK online. Abra o playground para testar.',
+    playground: `${config.BASE_URL}/playground/`,
     healthCheck: `${config.BASE_URL}/health`
   });
 });

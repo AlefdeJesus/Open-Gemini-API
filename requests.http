@@ -108,3 +108,30 @@ x-api-key: {{apiKey}}
 ### 9. Download / Streaming de Mídia Gerada
 # Substitua o nome do arquivo pelo retornado em requisições anteriores
 GET {{baseUrl}}/media/video_exemplo.mp4
+
+### 10. Listar modelos disponíveis na SUA conta (use o "model_name" no campo "model")
+GET {{baseUrl}}/models
+x-api-key: {{apiKey}}
+
+### 11. Recuperar vídeo já pronto do histórico do Gemini (não gasta cota)
+# Opcional: ?cid=<cid retornado pelo erro VIDEO_DOWNLOAD_FAILED>
+GET {{baseUrl}}/recent-videos
+x-api-key: {{apiKey}}
+
+### 12. Status da sessão Google
+GET {{baseUrl}}/session-status
+x-api-key: {{apiKey}}
+
+### 13. Renovar cookies/sessão agora
+POST {{baseUrl}}/refresh-cookies
+x-api-key: {{apiKey}}
+
+### 14. Vídeo com proporção vertical e modelo escolhido
+POST {{baseUrl}}/generate-video
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "prompt": "Gere um vídeo vertical de uma cafeteria aconchegante em dia de chuva.",
+  "aspectRatio": "9:16"
+}

@@ -1,4 +1,5 @@
 import { VOICES_CATALOG_PAYLOAD } from '../config/voicesCatalog.js';
+import { APP_VERSION } from '../config/version.js';
 import {
   discoverAccountModels,
   getAuthenticatedGeminiClient,
@@ -14,7 +15,7 @@ export function getHealth(req, res) {
     baseUrl,
     timestamp: new Date().toISOString(),
     uptime: `${process.uptime().toFixed(2)}s`,
-    versao: '1.0.0',
+    versao: APP_VERSION,
     servico: 'Gemini Custom REST API'
   });
 }
@@ -32,7 +33,8 @@ export async function getModels(req, res) {
     const forceRefresh = req.query?.refresh === 'true';
     accountModels = await discoverAccountModels(client, { forceRefresh });
   } catch (err) {
-    discoveryWarning = err.message;
+    discoveryWarning = 'Não foi possível consultar os modelos da conta (sessão expirada?). Rode "npm run login".';
+    console.warn(`[MODELS] ${err.message}`);
   }
 
   return res.status(200).json({

@@ -200,13 +200,13 @@ export function persistCookiesToEnvFile(
       updatedEnvValues[envKey] = value;
       const lineRegex = new RegExp(`^${envKey}=.*$`, 'm');
       if (lineRegex.test(envContent)) {
-        envContent = envContent.replace(lineRegex, `${envKey}=${value}`);
+        envContent = envContent.replace(lineRegex, () => `${envKey}=${value}`);
       } else {
         envContent += `${envContent.endsWith('\n') ? '' : '\n'}${envKey}=${value}\n`;
       }
     }
   }
 
-  fs.writeFileSync(envPath, envContent, 'utf8');
+  fs.writeFileSync(envPath, envContent, { encoding: 'utf8', mode: 0o600 });
   updateSessionCredentials(updatedEnvValues);
 }

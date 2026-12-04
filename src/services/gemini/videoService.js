@@ -1,11 +1,14 @@
 import pkg from 'gemini-web-sdk';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import config from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
 import { ensureStorageDirectory } from '../cleanupService.js';
 import { downloadGoogleMedia } from '../puppeteerDownloader.js';
+import { downloadAuthenticatedMedia } from '../mediaDownloader.js';
+import { resolveSafeImageInput, UnsafeImageInputError } from '../../utils/safeImageInput.js';
 import {
   discoverAccountModels,
   getAuthenticatedGeminiClient,
@@ -92,16 +95,6 @@ function createSingleAttemptClient(client) {
   return proxy;
 }
 
-function withTimeout(promise, ms, timeoutMessage) {
-  let timer = null;
-  const timeoutPromise = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(timeoutMessage)), ms);
-  });
-  return Promise.race([promise, timeoutPromise]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-}
-
 function normalizeVideoOutput(client, outputOrTurn, fallbackCid = '') {
   if (!outputOrTurn) return null;
 
@@ -147,85 +140,91 @@ function findContributionUrlsInJson(node, collected = []) {
   return collected;
 }
 
+/**
+ * Prepara a imagem de referência em um arquivo temporário FORA de STORAGE_DIR (que é público em /media).
+ * Aceita somente URL http(s) pública, data URI ou base64; caminhos locais são rejeitados (segurança).
+ */
 export async function prepareImageFile(imageInput) {
   if (!imageInput || typeof imageInput !== 'string') return null;
-  const str = imageInput.trim();
 
-  if (fs.existsSync(str)) {
-    return { path: str, isTemp: false };
-  }
-
-  ensureStorageDirectory();
-  const tempName = path.join(
-    config.STORAGE_DIR,
-    `temp_input_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.png`
-  );
-
-  if (str.startsWith('http://') || str.startsWith('https://')) {
-    const res = await fetch(str);
-    if (!res.ok) {
-      throw new Error(`Falha ao baixar imagem de referência (${res.status} ${res.statusText})`);
+  let resolved;
+  try {
+    resolved = await resolveSafeImageInput(imageInput);
+  } catch (err) {
+    if (err instanceof UnsafeImageInputError) {
+      throw new AppError(err.message, 400, 'INVALID_PARAM_IMAGE');
     }
-    const arrayBuffer = await res.arrayBuffer();
-    fs.writeFileSync(tempName, Buffer.from(arrayBuffer));
-    return { path: tempName, isTemp: true };
+    throw new AppError(
+      `Não foi possível obter a imagem de referência: ${err.message}`,
+      400,
+      'INVALID_PARAM_IMAGE'
+    );
   }
+  if (!resolved) return null;
 
-  if (str.startsWith('data:image/')) {
-    const base64Data = str.replace(/^data:image\/\w+;base64,/, '');
-    fs.writeFileSync(tempName, Buffer.from(base64Data, 'base64'));
-    return { path: tempName, isTemp: true };
-  }
-
-  if (/^[A-Za-z0-9+/=]{100,}$/.test(str)) {
-    fs.writeFileSync(tempName, Buffer.from(str, 'base64'));
-    return { path: tempName, isTemp: true };
-  }
-
-  return null;
+  const tempName = path.join(
+    os.tmpdir(),
+    `gemini_ref_${Date.now()}_${crypto.randomBytes(8).toString('hex')}${resolved.ext}`
+  );
+  fs.writeFileSync(tempName, resolved.buffer);
+  return { path: tempName, isTemp: true };
 }
 
+/**
+ * Baixa o .mp4 (e a miniatura) para STORAGE_DIR.
+ * O download do vídeo NÃO usa videoObj.save() do SDK: ele perde os cookies no redirect do Google (HTTP 403)
+ * e fica em loop infinito em respostas 206. Usamos mediaDownloader (cookies reenviados + validação do MP4).
+ * Lança AppError(502) se o vídeo não puder ser baixado, em vez de devolver "sucesso" sem arquivo.
+ */
 async function persistVideoAssets(videoObj, uniqueName) {
   const destVideoPath = path.join(config.STORAGE_DIR, `${uniqueName}.mp4`);
-  const downloadTimeoutMs = config.GEMINI_TIMEOUT_MS || 300000;
+  const sessionCookies = videoObj.client_ref?.cookies || {};
   let savedVideoPath = null;
   let savedThumbPath = null;
 
-  try {
-    console.log('[VIDEO GENERATION] Baixando vídeo .mp4 via SDK...');
-    const saveResult = await withTimeout(
-      videoObj.save({
-        savePath: config.STORAGE_DIR,
-        filename: uniqueName,
-        verbose: true
-      }),
-      downloadTimeoutMs,
-      'Tempo limite excedido ao aguardar download final do arquivo .mp4'
-    );
-    savedVideoPath = saveResult?.video || null;
-    if (saveResult?.video_thumbnail) {
-      savedThumbPath = saveResult.video_thumbnail;
-    }
-  } catch (saveErr) {
-    console.warn(`[VIDEO GENERATION] Download via SDK falhou (${saveErr.message}). Tentando fallback...`);
-  }
-
-  if (!savedVideoPath && videoObj.url && videoObj.url.startsWith('http')) {
+  if (videoObj.url && videoObj.url.startsWith('http')) {
     try {
-      const dlResult = await downloadGoogleMedia(videoObj.url, destVideoPath);
-      savedVideoPath = dlResult.path;
-    } catch (pErr) {
-      console.error(`[VIDEO GENERATION] Falha no fallback de download: ${pErr.message}`);
+      console.log('[VIDEO GENERATION] Baixando vídeo .mp4 com cookies da sessão...');
+      const dl = await downloadAuthenticatedMedia(videoObj.url, destVideoPath, {
+        cookies: sessionCookies,
+        kind: 'video',
+        timeoutMs: config.GEMINI_TIMEOUT_MS || 300000
+      });
+      savedVideoPath = dl.path;
+      console.log(`[VIDEO GENERATION] Vídeo salvo (${(dl.size / 1024 / 1024).toFixed(2)} MB).`);
+    } catch (err) {
+      console.error(`[VIDEO GENERATION] Falha ao baixar o .mp4: ${err.message}`);
     }
   }
 
-  if (!savedThumbPath && videoObj.thumbnail && videoObj.thumbnail.startsWith('http')) {
+  if (!savedVideoPath) {
+    throw new AppError(
+      'O vídeo foi gerado no Gemini, mas não foi possível baixar o arquivo .mp4. ' +
+        'Ele continua no histórico da conta: tente novamente via GET /recent-videos' +
+        (videoObj.cid ? `?cid=${videoObj.cid}` : '') +
+        ' (não consome cota).',
+      502,
+      'VIDEO_DOWNLOAD_FAILED',
+      videoObj.cid ? { cid: videoObj.cid } : null
+    );
+  }
+
+  if (videoObj.thumbnail && videoObj.thumbnail.startsWith('http')) {
     const destThumbPath = path.join(config.STORAGE_DIR, `${uniqueName}_thumb.jpg`);
     try {
-      await downloadGoogleMedia(videoObj.thumbnail, destThumbPath);
+      await downloadAuthenticatedMedia(videoObj.thumbnail, destThumbPath, {
+        cookies: sessionCookies,
+        kind: 'image',
+        timeoutMs: 30000
+      });
       savedThumbPath = destThumbPath;
     } catch {
-      // Thumbnail opcional
+      try {
+        await downloadGoogleMedia(videoObj.thumbnail, destThumbPath);
+        savedThumbPath = destThumbPath;
+      } catch {
+        // Miniatura é opcional
+      }
     }
   }
 
@@ -519,22 +518,19 @@ export async function generateVideo(prompt, options = {}) {
       );
     }
 
-    const uniqueName = `video_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const uniqueName = `video_${Date.now()}_${crypto.randomBytes(12).toString('hex')}`;
     const { savedVideoPath, savedThumbPath } = await persistVideoAssets(
       successfulVideo,
       uniqueName
     );
 
-    const savedFileName = savedVideoPath ? path.basename(savedVideoPath) : null;
-    const finalVideoUrl = savedFileName ? `${baseUrl}/media/${savedFileName}` : successfulVideo.url;
+    const savedFileName = path.basename(savedVideoPath);
 
     return {
-      videoUrl: finalVideoUrl,
+      videoUrl: `${baseUrl}/media/${savedFileName}`,
       nomeArquivo: savedFileName,
       caminhoLocal: savedVideoPath,
-      thumbnailUrl: savedThumbPath
-        ? `${baseUrl}/media/${path.basename(savedThumbPath)}`
-        : successfulVideo.thumbnail || null
+      thumbnailUrl: savedThumbPath ? `${baseUrl}/media/${path.basename(savedThumbPath)}` : null
     };
   } finally {
     if (preparedImage?.isTemp && fs.existsSync(preparedImage.path)) {
@@ -567,18 +563,16 @@ export async function recoverLatestVideoFromHistory({
   for (const chatInfo of chatsToCheck) {
     const { videoObj } = await extractVideoFromChatByCid(client, chatInfo.cid);
     if (videoObj) {
-      const uniqueName = `video_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const uniqueName = `video_${Date.now()}_${crypto.randomBytes(12).toString('hex')}`;
       const { savedVideoPath, savedThumbPath } = await persistVideoAssets(videoObj, uniqueName);
-      const savedFileName = savedVideoPath ? path.basename(savedVideoPath) : null;
+      const savedFileName = path.basename(savedVideoPath);
 
       return {
         cid: chatInfo.cid,
         tituloConversa: chatInfo.title || null,
-        videoUrl: savedFileName ? `${baseUrl}/media/${savedFileName}` : videoObj.url,
+        videoUrl: `${baseUrl}/media/${savedFileName}`,
         nomeArquivo: savedFileName,
-        thumbnailUrl: savedThumbPath
-          ? `${baseUrl}/media/${path.basename(savedThumbPath)}`
-          : videoObj.thumbnail || null
+        thumbnailUrl: savedThumbPath ? `${baseUrl}/media/${path.basename(savedThumbPath)}` : null
       };
     }
   }
